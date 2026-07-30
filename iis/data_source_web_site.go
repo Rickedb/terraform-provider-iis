@@ -47,6 +47,64 @@ func dataSourceWebSite() *schema.Resource {
 				Type:        schema.TypeString,
 				Computed:    true,
 			},
+			webSiteSchema.TraceFailedRequestsLoggingSchema.Key: {
+				Description: "Configures failed request tracing for the site",
+				Type:        schema.TypeList,
+				Computed:    true,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						webSiteSchema.TraceFailedRequestsLoggingSchema.Enabled: {
+							Description: "Whether failed request tracing is enabled for the site",
+							Type:        schema.TypeBool,
+							Computed:    true,
+						},
+						webSiteSchema.TraceFailedRequestsLoggingSchema.Directory: {
+							Description: "The directory in which failed request trace log files are stored",
+							Type:        schema.TypeString,
+							Computed:    true,
+						},
+						webSiteSchema.TraceFailedRequestsLoggingSchema.MaxLogFiles: {
+							Description: "Maximum number of failed request trace log files to store",
+							Type:        schema.TypeInt,
+							Computed:    true,
+						},
+					},
+				},
+			},
+			webSiteSchema.HstsSchema.Key: {
+				Description: "Configures HTTP Strict Transport Security (HSTS) for the site",
+				Type:        schema.TypeList,
+				Computed:    true,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						webSiteSchema.HstsSchema.Enabled: {
+							Description: "Whether HTTP Strict Transport Security (HSTS) is enabled for the site",
+							Type:        schema.TypeBool,
+							Computed:    true,
+						},
+						webSiteSchema.HstsSchema.MaxAge: {
+							Description: "The number of seconds that a client should treat the site as a known HSTS host",
+							Type:        schema.TypeInt,
+							Computed:    true,
+						},
+						webSiteSchema.HstsSchema.IncludeSubDomains: {
+							Description: "Whether HSTS applies to all subdomains of the site's host name",
+							Type:        schema.TypeBool,
+							Computed:    true,
+						},
+						webSiteSchema.HstsSchema.Preload: {
+							Description: "Whether the site opts in to HSTS preload lists supported by major browsers",
+							Type:        schema.TypeBool,
+							Computed:    true,
+						},
+						webSiteSchema.HstsSchema.RedirectHttpToHttps: {
+							Description: "Whether HTTP requests to the site are redirected to HTTPS",
+							Type:        schema.TypeBool,
+							Computed:    true,
+						},
+					},
+				},
+			},
 		},
 	}
 }

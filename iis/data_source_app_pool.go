@@ -115,6 +115,132 @@ func dataSourceApplicationPool() *schema.Resource {
 					},
 				},
 			},
+			applicationPoolSchema.RecyclingSchema.Key: {
+				Description: "Defines the conditions under which the application pool will restart automatically",
+				Type:        schema.TypeList,
+				Computed:    true,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						applicationPoolSchema.RecyclingSchema.DisableOverlappedRecycle: {
+							Description: "When true, IIS will not start a new worker process to replace the existing worker process during a recycle",
+							Type:        schema.TypeBool,
+							Computed:    true,
+						},
+						applicationPoolSchema.RecyclingSchema.DisableRecycleOnConfigChange: {
+							Description: "When true, the application pool will not recycle when its configuration has changed",
+							Type:        schema.TypeBool,
+							Computed:    true,
+						},
+						applicationPoolSchema.RecyclingSchema.PeriodicRestartSchema.Key: {
+							Description: "Defines the conditions under which the application pool will periodically restart",
+							Type:        schema.TypeList,
+							Computed:    true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									applicationPoolSchema.RecyclingSchema.PeriodicRestartSchema.PrivateMemory: {
+										Description: "Amount of private memory (in KB) that a worker process can use before the application pool it belongs to is recycled",
+										Type:        schema.TypeInt,
+										Computed:    true,
+									},
+									applicationPoolSchema.RecyclingSchema.PeriodicRestartSchema.RequestLimit: {
+										Description: "Number of requests that a worker process can handle before the application pool it belongs to is recycled",
+										Type:        schema.TypeInt,
+										Computed:    true,
+									},
+									applicationPoolSchema.RecyclingSchema.PeriodicRestartSchema.VirtualMemory: {
+										Description: "Amount of virtual memory (in KB) that a worker process can use before the application pool it belongs to is recycled",
+										Type:        schema.TypeInt,
+										Computed:    true,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			applicationPoolSchema.CPUSchema.Key: {
+				Description: "Defines the CPU limit and processor affinity settings for the application pool",
+				Type:        schema.TypeList,
+				Computed:    true,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						applicationPoolSchema.CPUSchema.Limit: {
+							Description: "Configures the maximum percentage of CPU time (in 1/1000ths of one percent) that the worker process(es) serving the application pool are allowed to consume over a period of time",
+							Type:        schema.TypeInt,
+							Computed:    true,
+						},
+						applicationPoolSchema.CPUSchema.Action: {
+							Description: "Configures the action that IIS takes when a worker process serving the application pool exceeds its configured CPU limit",
+							Type:        schema.TypeString,
+							Computed:    true,
+						},
+						applicationPoolSchema.CPUSchema.ProcessorAffinityEnabled: {
+							Description: "Whether the worker process(es) serving the application pool are bound to specific CPUs using processor affinity",
+							Type:        schema.TypeBool,
+							Computed:    true,
+						},
+						applicationPoolSchema.CPUSchema.ProcessorAffinityMask32: {
+							Description: "The hexadecimal processor affinity mask for 32-bit processes when processor affinity is enabled",
+							Type:        schema.TypeInt,
+							Computed:    true,
+						},
+						applicationPoolSchema.CPUSchema.ProcessorAffinityMask64: {
+							Description: "The hexadecimal processor affinity mask for 64-bit processes when processor affinity is enabled",
+							Type:        schema.TypeInt,
+							Computed:    true,
+						},
+					},
+				},
+			},
+			applicationPoolSchema.FailureSchema.Key: {
+				Description: "Defines the rapid-fail protection and orphaning behavior for the application pool",
+				Type:        schema.TypeList,
+				Computed:    true,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						applicationPoolSchema.FailureSchema.RapidFailProtectionEnabled: {
+							Description: "Whether the application pool is shut down if there are a specified number of worker process crashes within a specified period of time",
+							Type:        schema.TypeBool,
+							Computed:    true,
+						},
+						applicationPoolSchema.FailureSchema.RapidFailProtectionMaxCrashes: {
+							Description: "Maximum number of worker process failures that can happen in the configured time period before the application pool is shut down by rapid-fail protection",
+							Type:        schema.TypeInt,
+							Computed:    true,
+						},
+						applicationPoolSchema.FailureSchema.OrphanWorkerProcessEnabled: {
+							Description: "Whether a worker process is orphaned, instead of terminated, when it is unhealthy",
+							Type:        schema.TypeBool,
+							Computed:    true,
+						},
+						applicationPoolSchema.FailureSchema.OrphanActionExe: {
+							Description: "The executable to run when a worker process is orphaned",
+							Type:        schema.TypeString,
+							Computed:    true,
+						},
+						applicationPoolSchema.FailureSchema.OrphanActionParams: {
+							Description: "The command-line parameters for the executable that runs when a worker process is orphaned",
+							Type:        schema.TypeString,
+							Computed:    true,
+						},
+						applicationPoolSchema.FailureSchema.AutoShutdownExe: {
+							Description: "The executable to run when the application pool is shut down due to rapid-fail protection",
+							Type:        schema.TypeString,
+							Computed:    true,
+						},
+						applicationPoolSchema.FailureSchema.AutoShutdownParams: {
+							Description: "The command-line parameters for the executable that runs when the application pool is shut down due to rapid-fail protection",
+							Type:        schema.TypeString,
+							Computed:    true,
+						},
+						applicationPoolSchema.FailureSchema.LoadBalancerCapabilities: {
+							Description: "Configures the behavior of a rapid-fail protected application pool for a hardware load balancer",
+							Type:        schema.TypeString,
+							Computed:    true,
+						},
+					},
+				},
+			},
 		},
 	}
 }

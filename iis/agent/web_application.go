@@ -17,7 +17,7 @@ type WebApplication struct {
 
 func (client Client) GetWebApplication(site string, name string) (*WebApplication, error) {
 	var response WebApplication
-	command := fmt.Sprintf("Get-WebApplication -Site '%s' -Name '%s' | ConvertTo-Json -Compress", site, name)
+	command := fmt.Sprintf("Get-WebApplication -Site %s -Name %s | ConvertTo-Json -Compress", psQuote(site), psQuote(name))
 	bytes, err := client.Execute(command)
 	if err != nil {
 		return nil, err
@@ -37,16 +37,16 @@ func (client Client) GetWebApplication(site string, name string) (*WebApplicatio
 func (client Client) CreateWebApplication(webApplication WebApplication) (*WebApplication, error) {
 	physicalPath := strings.ReplaceAll(webApplication.PhysicalPath, "/", `\`)
 	command := fmt.Sprintf(`
-		$path='%v'
+		$path=%s
 		if (!(Test-Path $path)){
             New-Item -ItemType Directory -Path $path;
 			icacls $path /grant "IIS_IUSRS:(OI)(CI)F" /T
         }
-		New-WebApplication -Site %q -ApplicationPool %q -Name %q -PhysicalPath $path;
-	`, physicalPath,
-		webApplication.Site,
-		webApplication.ApplicationPoolName,
-		webApplication.Name)
+		New-WebApplication -Site %s -ApplicationPool %s -Name %s -PhysicalPath $path;
+	`, psQuote(physicalPath),
+		psQuote(webApplication.Site),
+		psQuote(webApplication.ApplicationPoolName),
+		psQuote(webApplication.Name))
 
 	_, err := client.Execute(command)
 	if err != nil {
@@ -72,7 +72,7 @@ func (client Client) UpdateWebApplication(webApplication WebApplication) error {
 }
 
 func (client Client) DeleteWebApplication(site string, name string) error {
-	command := fmt.Sprintf("Remove-WebApplication -Site %q -Name %q", site, name)
+	command := fmt.Sprintf("Remove-WebApplication -Site %s -Name %s", psQuote(site), psQuote(name))
 	_, err := client.Execute(command)
 	if err != nil {
 		return err
@@ -86,16 +86,17 @@ func (client Client) updateWebApplication(webApplication WebApplication) error {
 	physicalPath := strings.ReplaceAll(webApplication.PhysicalPath, "/", `\`)
 	sb.WriteString(`Import-Module WebAdministration;`)
 	sb.WriteString(fmt.Sprintf(`
-		$path='%v'
+		$path=%s
 		if (!(Test-Path $path)){
             New-Item -ItemType Directory -Path $path;
 			icacls $path /grant "IIS_IUSRS:(OI)(CI)F" /T
         }
-	`, physicalPath))
+	`, psQuote(physicalPath)))
 
-	setProp := fmt.Sprintf(`Set-ItemProperty -Path 'IIS:\Sites\%s\%s'`, webApplication.Site, webApplication.Name)
-	sb.WriteString(fmt.Sprintf(`%s applicationPool %q;`, setProp, webApplication.ApplicationPoolName))
-	sb.WriteString(fmt.Sprintf(`%s physicalPath $path;`, setProp))
+	path := psQuote(fmt.Sprintf(`IIS:\Sites\%s\%s`, webApplication.Site, webApplication.Name))
+	setProp := fmt.Sprintf(`Set-ItemProperty -Path %s`, path)
+	sb.WriteString(fmt.Sprintf(`%s -Name applicationPool -Value %s;`, setProp, psQuote(webApplication.ApplicationPoolName)))
+	sb.WriteString(fmt.Sprintf(`%s -Name physicalPath -Value $path;`, setProp))
 
 	command := sb.String()
 	_, err := client.Execute(command)

@@ -12,9 +12,26 @@ func Provider() *schema.Provider {
 	return &schema.Provider{
 		Schema: map[string]*schema.Schema{
 			"hostname": {
-				Description: "The remote server which will be hosting the resources",
+				Description: "The remote server which will be hosting the resources. Defaults to 'localhost' when not set",
 				Type:        schema.TypeString,
 				Optional:    true,
+			},
+			"port": {
+				Description: "The WinRM port to connect to on the remote server. Defaults to 5985, or 5986 when 'use_tls' is enabled",
+				Type:        schema.TypeInt,
+				Optional:    true,
+			},
+			"use_tls": {
+				Description: "Whether to connect to WinRM over HTTPS",
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Default:     false,
+			},
+			"insecure": {
+				Description: "Skip TLS certificate validation when 'use_tls' is enabled. Only use this for testing against self-signed certificates",
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Default:     false,
 			},
 			"username": {
 				Description: "The username to be used at credentials when accessing the remote server (it must have administrator permissions)",
@@ -25,17 +42,25 @@ func Provider() *schema.Provider {
 				Description: "The password to be used at credentials when accessing the remote server",
 				Type:        schema.TypeString,
 				Optional:    true,
+				Sensitive:   true,
 			},
 		},
 		ResourcesMap: map[string]*schema.Resource{
-			"iis_application_pool": resourceApplicationPool(),
-			"iis_web_site":         resourceWebsite(),
-			"iis_web_application":  resourceWebApplication(),
+			"iis_application_pool":   resourceApplicationPool(),
+			"iis_web_site":           resourceWebsite(),
+			"iis_web_application":    resourceWebApplication(),
+			"iis_virtual_directory":  resourceVirtualDirectory(),
+			"iis_authentication":     resourceAuthentication(),
+			"iis_http_redirect":      resourceHttpRedirect(),
+			"iis_custom_header":      resourceCustomHeader(),
+			"iis_directory_browsing": resourceDirectoryBrowsing(),
+			"iis_default_document":   resourceDefaultDocument(),
 		},
 		DataSourcesMap: map[string]*schema.Resource{
-			"iis_application_pool": dataSourceApplicationPool(),
-			"iis_web_site":         dataSourceWebSite(),
-			"iis_web_application":  dataSourceWebApplication(),
+			"iis_application_pool":  dataSourceApplicationPool(),
+			"iis_web_site":          dataSourceWebSite(),
+			"iis_web_application":   dataSourceWebApplication(),
+			"iis_virtual_directory": dataSourceVirtualDirectory(),
 		},
 		ConfigureContextFunc: providerConfigure,
 	}
@@ -46,6 +71,9 @@ func providerConfigure(ctx context.Context, d *schema.ResourceData) (interface{}
 		Hostname: d.Get("hostname").(string),
 		Username: d.Get("username").(string),
 		Password: d.Get("password").(string),
+		Port:     d.Get("port").(int),
+		UseTLS:   d.Get("use_tls").(bool),
+		Insecure: d.Get("insecure").(bool),
 	}
 
 	return client, nil

@@ -16,14 +16,18 @@ type WebSite struct {
 	Password                   string `json:"password"`
 	Bindings                   []Binding
 	TraceFailedRequestsLogging TraceFailedRequestsLogging `json:"traceFailedRequestsLogging"`
+	Hsts                       Hsts                       `json:"hsts"`
 	ApplicationPoolName        string
 }
 
 type Binding struct {
-	Protocol   string
-	HostHeader string
-	Ip         string
-	Port       int
+	Protocol              string
+	HostHeader            string
+	Ip                    string
+	Port                  int
+	CertificateThumbprint string
+	CertificateStoreName  string
+	RequireSni            bool
 }
 
 type TraceFailedRequestsLogging struct {
@@ -58,6 +62,7 @@ type websiteResponse struct {
 	ApplicationPool string          `json:"applicationPool"`
 
 	TraceFailedRequestsLogging TraceFailedRequestsLogging `json:"traceFailedRequestsLogging"`
+	Hsts                       Hsts                       `json:"hsts"`
 }
 
 type bindingResponse struct {
@@ -71,7 +76,7 @@ type bindingCollectionItemResponse struct {
 
 func (client Client) GetWebSite(name string) (*WebSite, error) {
 	var response websiteResponse
-	command := fmt.Sprintf("Get-Website -Name '%s' | ConvertTo-Json -Compress", name)
+	command := fmt.Sprintf("Get-Website -Name %s | ConvertTo-Json -Compress", psQuote(name))
 	bytes, err := client.Execute(command)
 	if err != nil {
 		return nil, err
@@ -89,13 +94,13 @@ func (client Client) GetWebSite(name string) (*WebSite, error) {
 func (client Client) CreateWebSite(webSite WebSite) (*WebSite, error) {
 	physicalPath := strings.ReplaceAll(webSite.PhysicalPath, "/", `\`)
 	command := fmt.Sprintf(`
-		$path='%v'
+		$path=%s
 		if (!(Test-Path $path)){
             New-Item -ItemType Directory -Path $path;
 			icacls $path /grant "IIS_IUSRS:(OI)(CI)F" /T
         }
-		New-Website -Name %q -PhysicalPath $path;
-	`, physicalPath, webSite.Name)
+		New-Website -Name %s -PhysicalPath $path;
+	`, psQuote(physicalPath), psQuote(webSite.Name))
 	_, err := client.Execute(command)
 	if err != nil {
 		return nil, err
@@ -129,25 +134,53 @@ func (client Client) updateWebSite(webSite WebSite) error {
 	physicalPath := strings.ReplaceAll(webSite.PhysicalPath, "/", `\`)
 	sb.WriteString(`Import-Module WebAdministration;`)
 	sb.WriteString(fmt.Sprintf(`
-		$path='%v'
+		$path=%s
 		if (!(Test-Path $path)){
             New-Item -ItemType Directory -Path $path;
 			icacls $path /grant "IIS_IUSRS:(OI)(CI)F" /T
         }
-	`, physicalPath))
+	`, psQuote(physicalPath)))
 
-	setProp := fmt.Sprintf(`Set-ItemProperty -Path 'IIS:\Sites\%s'`, webSite.Name)
-	sb.WriteString(fmt.Sprintf(`%s applicationPool %q;`, setProp, webSite.ApplicationPoolName))
-	sb.WriteString(fmt.Sprintf(`%s physicalPath %v;`, setProp, physicalPath))
-	sb.WriteString(fmt.Sprintf(`%s userName %q;`, setProp, webSite.Username))
-	sb.WriteString(fmt.Sprintf(`%s password %q;`, setProp, webSite.Password))
-	sb.WriteString(fmt.Sprintf(` 
-		$siteName=%q;
-		Get-WebBinding -Name $siteName | ForEach-Object { Remove-WebBinding -Name $siteName -BindingInformation $_.bindingInformation -Protocol $_.protocol; };`, webSite.Name))
+	path := psQuote(fmt.Sprintf(`IIS:\Sites\%s`, webSite.Name))
+	setProp := fmt.Sprintf(`Set-ItemProperty -Path %s`, path)
+	sb.WriteString(fmt.Sprintf(`%s -Name applicationPool -Value %s;`, setProp, psQuote(webSite.ApplicationPoolName)))
+	sb.WriteString(fmt.Sprintf(`%s -Name physicalPath -Value $path;`, setProp))
+	sb.WriteString(fmt.Sprintf(`%s -Name userName -Value %s;`, setProp, psQuote(webSite.Username)))
+	sb.WriteString(fmt.Sprintf(`%s -Name password -Value %s;`, setProp, psQuote(webSite.Password)))
+	sb.WriteString(fmt.Sprintf(`%s -Name traceFailedRequestsLogging.enabled -Value %s;`, setProp, psQuote(toPascalCase(webSite.TraceFailedRequestsLogging.Enabled))))
+	sb.WriteString(fmt.Sprintf(`%s -Name traceFailedRequestsLogging.directory -Value %s;`, setProp, psQuote(webSite.TraceFailedRequestsLogging.Directory)))
+	sb.WriteString(fmt.Sprintf(`%s -Name traceFailedRequestsLogging.maxLogFiles -Value %d;`, setProp, webSite.TraceFailedRequestsLogging.MaxLogFiles))
+	sb.WriteString(fmt.Sprintf(`%s -Name hsts.enabled -Value %s;`, setProp, psQuote(toPascalCase(webSite.Hsts.Enabled))))
+	sb.WriteString(fmt.Sprintf(`%s -Name 'hsts.max-age' -Value %d;`, setProp, webSite.Hsts.MaxAge))
+	sb.WriteString(fmt.Sprintf(`%s -Name hsts.includeSubDomains -Value %s;`, setProp, psQuote(toPascalCase(webSite.Hsts.IncludeSubDomains))))
+	sb.WriteString(fmt.Sprintf(`%s -Name hsts.preload -Value %s;`, setProp, psQuote(toPascalCase(webSite.Hsts.Preload))))
+	sb.WriteString(fmt.Sprintf(`%s -Name hsts.redirectHttpToHttps -Value %s;`, setProp, psQuote(toPascalCase(webSite.Hsts.RedirectHttpToHttps))))
+
+	siteName := psQuote(webSite.Name)
+	sb.WriteString(fmt.Sprintf(`
+		$siteName=%s;
+		Get-WebBinding -Name $siteName | ForEach-Object { Remove-WebBinding -Name $siteName -BindingInformation $_.bindingInformation -Protocol $_.protocol; };`, siteName))
 
 	for _, binding := range webSite.Bindings {
-		str := fmt.Sprintf("New-WebBinding -Name %q -IPAddress %q -Port %d -HostHeader %q -Protocol %q;", webSite.Name, binding.Ip, binding.Port, binding.HostHeader, binding.Protocol)
+		str := fmt.Sprintf("New-WebBinding -Name %s -IPAddress %s -Port %d -HostHeader %s -Protocol %s%s;",
+			siteName, psQuote(binding.Ip), binding.Port, psQuote(binding.HostHeader), psQuote(binding.Protocol),
+			func() string {
+				if binding.Protocol == "https" && binding.RequireSni {
+					return " -SslFlags 1"
+				}
+				return ""
+			}())
 		sb.WriteString(str)
+
+		if binding.Protocol == "https" && binding.CertificateThumbprint != "" {
+			storeName := binding.CertificateStoreName
+			if storeName == "" {
+				storeName = "My"
+			}
+			sb.WriteString(fmt.Sprintf(`
+				(Get-WebBinding -Name %s -Port %d -IPAddress %s -HostHeader %s -Protocol https).AddSslCertificate(%s, %s);`,
+				siteName, binding.Port, psQuote(binding.Ip), psQuote(binding.HostHeader), psQuote(binding.CertificateThumbprint), psQuote(storeName)))
+		}
 	}
 
 	command := sb.String()
@@ -160,7 +193,7 @@ func (client Client) updateWebSite(webSite WebSite) error {
 }
 
 func (client Client) DeleteWebSite(webSiteName string) error {
-	_, err := client.Execute(fmt.Sprintf("Remove-Website -Name %q", webSiteName))
+	_, err := client.Execute(fmt.Sprintf("Remove-Website -Name %s", psQuote(webSiteName)))
 	if err != nil {
 		return err
 	}
@@ -187,6 +220,7 @@ func mapWebSite(response *websiteResponse) *WebSite {
 		Password:                   response.Password,
 		Bindings:                   bindings,
 		TraceFailedRequestsLogging: response.TraceFailedRequestsLogging,
+		Hsts:                       response.Hsts,
 		ApplicationPoolName:        response.ApplicationPool,
 	}
 }

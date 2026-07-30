@@ -82,16 +82,18 @@ type IdentityType string
 type IdleTimeoutAction string
 
 type Failure struct {
-	OrphanWorkerProcessEnabled    bool   `json:"OrphanWorkerProcess"`
-	OrphanActionExe               string `json:"OrphanActionExe"`
-	OrphanActionParams            string `json:"OrphanActionParams"`
-	RapidFailProtectionEnabled    bool   `json:"RapidFailProtection"`
-	LoadBalancerCapabilities      int    `json:"LoadBalancerCapabilities"`
-	RapidFailProtectionMaxCrashes int64  `json:"RapidFailProtectionMaxCrashes"`
-	AutoShutdownExe               string `json:"AutoShutdownExe"`
-	AutoShutdownParams            string `json:"AutoShutdownParams"`
+	OrphanWorkerProcessEnabled    bool                     `json:"OrphanWorkerProcess"`
+	OrphanActionExe               string                   `json:"OrphanActionExe"`
+	OrphanActionParams            string                   `json:"OrphanActionParams"`
+	RapidFailProtectionEnabled    bool                     `json:"RapidFailProtection"`
+	LoadBalancerCapabilities      LoadBalancerCapabilities `json:"LoadBalancerCapabilities"`
+	RapidFailProtectionMaxCrashes int64                    `json:"RapidFailProtectionMaxCrashes"`
+	AutoShutdownExe               string                   `json:"AutoShutdownExe"`
+	AutoShutdownParams            string                   `json:"AutoShutdownParams"`
 	//Interval                 int64  `json:"interval"`
 }
+
+type LoadBalancerCapabilities string
 
 type Recycling struct {
 	DisableOverlappedRecycle     bool            `json:"DisallowOverlappingRotation"`
@@ -119,7 +121,7 @@ type PeriodicRestart struct {
 
 func (client Client) GetAppPool(name string) (*ApplicationPool, error) {
 	var response applicationPoolResponse
-	command := fmt.Sprintf("Get-IISAppPool -Name '%s' -WarningAction Stop | ConvertTo-Json -Compress", name)
+	command := fmt.Sprintf("Get-IISAppPool -Name %s -WarningAction Stop | ConvertTo-Json -Compress", psQuote(name))
 	bytes, err := client.Execute(command)
 	if err != nil {
 		return nil, err
@@ -135,7 +137,7 @@ func (client Client) GetAppPool(name string) (*ApplicationPool, error) {
 }
 
 func (client Client) DeleteAppPool(name string) error {
-	command := fmt.Sprintf("Remove-WebAppPool -Name %q", name)
+	command := fmt.Sprintf("Remove-WebAppPool -Name %s", psQuote(name))
 	_, err := client.Execute(command)
 	if err != nil {
 		return err
@@ -144,7 +146,7 @@ func (client Client) DeleteAppPool(name string) error {
 }
 
 func (client Client) CreateAppPool(appPool ApplicationPool) (*ApplicationPool, error) {
-	_, err := client.Execute(fmt.Sprintf(`New-WebAppPool -Name %q;`, appPool.Name))
+	_, err := client.Execute(fmt.Sprintf(`New-WebAppPool -Name %s;`, psQuote(appPool.Name)))
 	if err == nil {
 		err = client.UpdateAppPool(appPool)
 		if err != nil {
@@ -174,23 +176,46 @@ func (client Client) UpdateAppPool(appPool ApplicationPool) error {
 func (client Client) updateAppPool(appPool ApplicationPool) error {
 	var sb strings.Builder
 	sb.WriteString(`Import-Module WebAdministration;`)
-	setProp := fmt.Sprintf(`Set-ItemProperty -Path 'IIS:\AppPools\%s'`, appPool.Name)
-	sb.WriteString(fmt.Sprintf(`%s startMode %q;`, setProp, appPool.StartMode))
-	sb.WriteString(fmt.Sprintf(`%s managedPipelineMode %q;`, setProp, appPool.PipelineMode))
-	sb.WriteString(fmt.Sprintf(`%s managedRuntimeVersion %q;`, setProp, appPool.ManagedRuntimeVersion))
-	sb.WriteString(fmt.Sprintf(`%s enable32BitAppOnWin64 %q;`, setProp, toPascalCase(appPool.Enable32BitWin64)))
-	sb.WriteString(fmt.Sprintf(`%s queueLength %d;`, setProp, appPool.QueueLength))
-	sb.WriteString(fmt.Sprintf(`%s processModel.identityType %q;`, setProp, appPool.ProcessModel.IdentityType))
-	sb.WriteString(fmt.Sprintf(`%s processModel.username %q;`, setProp, appPool.ProcessModel.Username))
-	sb.WriteString(fmt.Sprintf(`%s processModel.loadUserProfile %q;`, setProp, toPascalCase(appPool.ProcessModel.LoadUserProfile)))
-	sb.WriteString(fmt.Sprintf(`%s processModel.idleTimeout %q;`, setProp, DurationMinutes(appPool.ProcessModel.IdleTimeout).toTimeString()))
-	sb.WriteString(fmt.Sprintf(`%s processModel.idleTimeoutAction %q;`, setProp, appPool.ProcessModel.IdleTimeoutAction))
-	sb.WriteString(fmt.Sprintf(`%s processModel.maxProcesses %d;`, setProp, appPool.ProcessModel.MaxProcesses))
-	sb.WriteString(fmt.Sprintf(`%s processModel.pingingEnabled %q;`, setProp, toPascalCase(appPool.ProcessModel.PingingEnabled)))
-	sb.WriteString(fmt.Sprintf(`%s processModel.pingInterval %q;`, setProp, DurationSeconds(appPool.ProcessModel.PingInterval).toTimeString()))
-	sb.WriteString(fmt.Sprintf(`%s processModel.pingResponseTime %q;`, setProp, DurationSeconds(appPool.ProcessModel.PingResponseTime).toTimeString()))
-	sb.WriteString(fmt.Sprintf(`%s processModel.startupTimeLimit %q;`, setProp, DurationSeconds(appPool.ProcessModel.StartupTimeLimit).toTimeString()))
-	sb.WriteString(fmt.Sprintf(`%s processModel.shutdownTimeLimit %q;`, setProp, DurationSeconds(appPool.ProcessModel.ShutdownTimeLimit).toTimeString()))
+	path := psQuote(fmt.Sprintf(`IIS:\AppPools\%s`, appPool.Name))
+	setProp := fmt.Sprintf(`Set-ItemProperty -Path %s`, path)
+	sb.WriteString(fmt.Sprintf(`%s -Name startMode -Value %s;`, setProp, psQuote(appPool.StartMode)))
+	sb.WriteString(fmt.Sprintf(`%s -Name managedPipelineMode -Value %s;`, setProp, psQuote(appPool.PipelineMode)))
+	sb.WriteString(fmt.Sprintf(`%s -Name managedRuntimeVersion -Value %s;`, setProp, psQuote(appPool.ManagedRuntimeVersion)))
+	sb.WriteString(fmt.Sprintf(`%s -Name enable32BitAppOnWin64 -Value %s;`, setProp, psQuote(toPascalCase(appPool.Enable32BitWin64))))
+	sb.WriteString(fmt.Sprintf(`%s -Name queueLength -Value %d;`, setProp, appPool.QueueLength))
+	sb.WriteString(fmt.Sprintf(`%s -Name processModel.identityType -Value %s;`, setProp, psQuote(appPool.ProcessModel.IdentityType)))
+	sb.WriteString(fmt.Sprintf(`%s -Name processModel.username -Value %s;`, setProp, psQuote(appPool.ProcessModel.Username)))
+	sb.WriteString(fmt.Sprintf(`%s -Name processModel.loadUserProfile -Value %s;`, setProp, psQuote(toPascalCase(appPool.ProcessModel.LoadUserProfile))))
+	sb.WriteString(fmt.Sprintf(`%s -Name processModel.idleTimeout -Value %s;`, setProp, psQuote(DurationMinutes(appPool.ProcessModel.IdleTimeout).toTimeString())))
+	sb.WriteString(fmt.Sprintf(`%s -Name processModel.idleTimeoutAction -Value %s;`, setProp, psQuote(appPool.ProcessModel.IdleTimeoutAction)))
+	sb.WriteString(fmt.Sprintf(`%s -Name processModel.maxProcesses -Value %d;`, setProp, appPool.ProcessModel.MaxProcesses))
+	sb.WriteString(fmt.Sprintf(`%s -Name processModel.pingingEnabled -Value %s;`, setProp, psQuote(toPascalCase(appPool.ProcessModel.PingingEnabled))))
+	sb.WriteString(fmt.Sprintf(`%s -Name processModel.pingInterval -Value %s;`, setProp, psQuote(DurationSeconds(appPool.ProcessModel.PingInterval).toTimeString())))
+	sb.WriteString(fmt.Sprintf(`%s -Name processModel.pingResponseTime -Value %s;`, setProp, psQuote(DurationSeconds(appPool.ProcessModel.PingResponseTime).toTimeString())))
+	sb.WriteString(fmt.Sprintf(`%s -Name processModel.startupTimeLimit -Value %s;`, setProp, psQuote(DurationSeconds(appPool.ProcessModel.StartupTimeLimit).toTimeString())))
+	sb.WriteString(fmt.Sprintf(`%s -Name processModel.shutdownTimeLimit -Value %s;`, setProp, psQuote(DurationSeconds(appPool.ProcessModel.ShutdownTimeLimit).toTimeString())))
+
+	sb.WriteString(fmt.Sprintf(`%s -Name recycling.disallowOverlappingRotation -Value %s;`, setProp, psQuote(toPascalCase(appPool.Recycling.DisableOverlappedRecycle))))
+	sb.WriteString(fmt.Sprintf(`%s -Name recycling.disallowRotationOnConfigChange -Value %s;`, setProp, psQuote(toPascalCase(appPool.Recycling.DisableRecycleOnConfigChange))))
+	sb.WriteString(fmt.Sprintf(`%s -Name recycling.periodicRestart.privateMemory -Value %d;`, setProp, appPool.Recycling.PeriodicRestart.PrivateMemory))
+	sb.WriteString(fmt.Sprintf(`%s -Name recycling.periodicRestart.requests -Value %d;`, setProp, appPool.Recycling.PeriodicRestart.RequestLimit))
+	sb.WriteString(fmt.Sprintf(`%s -Name recycling.periodicRestart.memory -Value %d;`, setProp, appPool.Recycling.PeriodicRestart.VirtualMemory))
+
+	sb.WriteString(fmt.Sprintf(`%s -Name cpu.limit -Value %d;`, setProp, appPool.CPU.Limit))
+	sb.WriteString(fmt.Sprintf(`%s -Name cpu.action -Value %s;`, setProp, psQuote(appPool.CPU.Action)))
+	sb.WriteString(fmt.Sprintf(`%s -Name cpu.smpAffinitized -Value %s;`, setProp, psQuote(toPascalCase(appPool.CPU.ProcessorAffinityEnabled))))
+	sb.WriteString(fmt.Sprintf(`%s -Name cpu.smpProcessorAffinityMask -Value %d;`, setProp, appPool.CPU.ProcessorAffinityMask32))
+	sb.WriteString(fmt.Sprintf(`%s -Name cpu.smpProcessorAffinityMask2 -Value %d;`, setProp, appPool.CPU.ProcessorAffinityMask64))
+
+	sb.WriteString(fmt.Sprintf(`%s -Name failure.rapidFailProtection -Value %s;`, setProp, psQuote(toPascalCase(appPool.RapidFailProtection.RapidFailProtectionEnabled))))
+	sb.WriteString(fmt.Sprintf(`%s -Name failure.rapidFailProtectionMaxCrashes -Value %d;`, setProp, appPool.RapidFailProtection.RapidFailProtectionMaxCrashes))
+	sb.WriteString(fmt.Sprintf(`%s -Name failure.orphanWorkerProcess -Value %s;`, setProp, psQuote(toPascalCase(appPool.RapidFailProtection.OrphanWorkerProcessEnabled))))
+	sb.WriteString(fmt.Sprintf(`%s -Name failure.orphanActionExe -Value %s;`, setProp, psQuote(appPool.RapidFailProtection.OrphanActionExe)))
+	sb.WriteString(fmt.Sprintf(`%s -Name failure.orphanActionParams -Value %s;`, setProp, psQuote(appPool.RapidFailProtection.OrphanActionParams)))
+	sb.WriteString(fmt.Sprintf(`%s -Name failure.autoShutdownExe -Value %s;`, setProp, psQuote(appPool.RapidFailProtection.AutoShutdownExe)))
+	sb.WriteString(fmt.Sprintf(`%s -Name failure.autoShutdownParams -Value %s;`, setProp, psQuote(appPool.RapidFailProtection.AutoShutdownParams)))
+	sb.WriteString(fmt.Sprintf(`%s -Name failure.loadBalancerCapabilities -Value %s;`, setProp, psQuote(string(appPool.RapidFailProtection.LoadBalancerCapabilities))))
+
 	_, err := client.Execute(sb.String())
 	return err
 }
@@ -217,8 +242,27 @@ func mapToApplicationPool(response *applicationPoolResponse) *ApplicationPool {
 			StartupTimeLimit:  int(response.ProcessModel.StartupTimeLimit),
 			ShutdownTimeLimit: int(response.ProcessModel.ShutdownTimeLimit),
 		},
-		CPU: response.CPU,
+		CPU:                 response.CPU,
+		Recycling:           response.Recycling,
+		RapidFailProtection: response.RapidFailProtection,
 	}
+}
+
+func (l *LoadBalancerCapabilities) UnmarshalJSON(data []byte) error {
+	var number int
+	if err := json.Unmarshal(data, &number); err != nil {
+		return err
+	}
+
+	switch number {
+	case 0:
+		*l = "HttpLevel"
+	case 1:
+		*l = "TcpLevel"
+	default:
+		*l = "Unknown"
+	}
+	return nil
 }
 
 func (state *AppPoolState) UnmarshalJSON(data []byte) error {
