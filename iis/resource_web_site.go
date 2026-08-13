@@ -22,14 +22,8 @@ func resourceWebsite() *schema.Resource {
 	}
 }
 
-// webSiteRootPath is the location the site's nested blocks configure. They
-// always apply to the site root; a path below it is configured by the resource
-// that owns it - iis_web_application for default documents, the standalone
-// iis_* resources for the ones that still have one.
-const webSiteRootPath = "/"
-
 // webSiteResourceSchema is the site's own attributes plus the nested blocks it
-// owns at its root, each of which lives in the file named after it.
+// owns at its root.
 func webSiteResourceSchema() map[string]*schema.Schema {
 	return map[string]*schema.Schema{
 		webSiteSchema.Id: {
@@ -107,97 +101,7 @@ func webSiteResourceSchema() map[string]*schema.Schema {
 				Schema: hstsSchema,
 			},
 		},
-		// The blocks below are Optional but deliberately NOT Computed, unlike
-		// the three above them.
-		//
-		// Those three describe settings every site owns outright, so reading
-		// one back into state is always right. These five describe
-		// configuration a site *inherits* until it overrides it, and writing
-		// one is not free: IIS can lock it at the server level, in which case
-		// the write fails outright. A site that says nothing about one must
-		// therefore leave it alone rather than assert the schema defaults over
-		// it, and state must not sprout a block the configuration never asked
-		// for.
-		webSiteSchema.DirectoryBrowsingSchema.Key: directoryBrowsingBlock(),
-		webSiteSchema.HttpRedirectSchema.Key:      httpRedirectBlock(),
-		webSiteSchema.AuthenticationSchema.Key:    authenticationBlock(),
-		webSiteSchema.DefaultDocumentSchema.Key:   defaultDocumentBlock(),
-		webSiteSchema.CustomHeaderSchema.Key:      customHeaderBlock(),
 	}
-}
-
-// applyWebSiteBlocks writes the site's nested configuration blocks to IIS. It
-// runs after the site itself exists, since a site's configuration cannot be
-// addressed before that.
-//
-// A block that is absent is left alone rather than reset, so that a site can
-// inherit what it says nothing about - except when the block was there a
-// moment ago, which is a practitioner removing it and does mean "put this back
-// the way IIS has it".
-func applyWebSiteBlocks(client *agent.Client, d *schema.ResourceData) error {
-	site := d.Get(webSiteSchema.Name).(string)
-
-	if err := applyDirectoryBrowsing(client, d, site, webSiteRootPath); err != nil {
-		return err
-	}
-	if err := applyHttpRedirect(client, d, site, webSiteRootPath); err != nil {
-		return err
-	}
-	if err := applyAuthentication(client, d, site, webSiteRootPath); err != nil {
-		return err
-	}
-	if err := applyDefaultDocument(client, d, site, webSiteRootPath); err != nil {
-		return err
-	}
-
-	return applyCustomHeader(client, d, site, webSiteRootPath)
-}
-
-// readWebSiteBlocks refreshes the site's nested configuration blocks into
-// state.
-//
-// Only what the configuration already manages is refreshed. Every one of these
-// reads back a value whether or not the site has an opinion about it, so
-// refreshing them all would put blocks in state that the configuration never
-// declared, and every plan would then offer to take them away again.
-//
-// Import is the exception, and passes adoptLocal: there is no prior state to
-// say what is managed, so it takes what the site declares locally - which is
-// the closest thing to "what a configuration for this site would have said".
-func readWebSiteBlocks(client *agent.Client, d *schema.ResourceData, adoptLocal bool) error {
-	site := d.Get(webSiteSchema.Name).(string)
-
-	var storedLocally map[string]bool
-	if adoptLocal {
-		var err error
-		storedLocally, err = client.LocallyStoredSections(site, webSiteRootPath,
-			agent.DirectoryBrowseSection,
-			agent.HttpRedirectSection,
-			agent.AnonymousAuthenticationSection,
-			agent.WindowsAuthenticationSection,
-			agent.BasicAuthenticationSection)
-		if err != nil {
-			return err
-		}
-	}
-
-	if err := readDirectoryBrowsing(client, d, site, webSiteRootPath, storedLocally[agent.DirectoryBrowseSection]); err != nil {
-		return err
-	}
-	if err := readHttpRedirect(client, d, site, webSiteRootPath, storedLocally[agent.HttpRedirectSection]); err != nil {
-		return err
-	}
-	authenticationIsLocal := storedLocally[agent.AnonymousAuthenticationSection] ||
-		storedLocally[agent.WindowsAuthenticationSection] ||
-		storedLocally[agent.BasicAuthenticationSection]
-	if err := readAuthentication(client, d, site, webSiteRootPath, authenticationIsLocal); err != nil {
-		return err
-	}
-	if err := readDefaultDocument(client, d, site, webSiteRootPath, adoptLocal); err != nil {
-		return err
-	}
-
-	return readCustomHeader(client, d, site, webSiteRootPath, adoptLocal)
 }
 
 var traceFailedRequestsLoggingSchema = map[string]*schema.Schema{
@@ -321,12 +225,6 @@ func resourceWebsiteCreate(ctx context.Context, d *schema.ResourceData, m interf
 	d.SetId(webSite.Id)
 	d.Set(webSiteSchema.State, webSite.State)
 
-	// The site has to exist before its configuration sections can be
-	// addressed, so these are written after it rather than as part of it.
-	if err := applyWebSiteBlocks(client, d); err != nil {
-		return diag.FromErr(err)
-	}
-
 	return nil
 }
 
@@ -341,10 +239,6 @@ func resourceWebsiteRead(ctx context.Context, d *schema.ResourceData, m interfac
 
 	if err = mapWebSiteToResourceData(*webSite, d); err != nil {
 		d.SetId("")
-		return diag.FromErr(err)
-	}
-
-	if err = readWebSiteBlocks(client, d, false); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -365,10 +259,6 @@ func resourceWebsiteUpdate(ctx context.Context, d *schema.ResourceData, m interf
 	err := client.UpdateWebSite(webSite)
 	if err != nil {
 		d.SetId("")
-		return diag.FromErr(err)
-	}
-
-	if err = applyWebSiteBlocks(client, d); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -398,12 +288,6 @@ func importWebSiteState(ctx context.Context, d *schema.ResourceData, meta interf
 	}
 
 	if err = mapWebSiteToResourceData(*webSite, d); err != nil {
-		return nil, err
-	}
-
-	// No prior state says which sections this site manages, so import takes
-	// the ones it declares locally.
-	if err = readWebSiteBlocks(client, d, true); err != nil {
 		return nil, err
 	}
 

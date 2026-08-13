@@ -13,9 +13,9 @@ output "portal_url" {
   value       = "http://${var.host_header}:${var.http_port}/"
 }
 
-output "legacy_url" {
-  description = "URL that redirects to the portal site."
-  value       = "http://${var.legacy_host_header}:${var.legacy_http_port}/"
+output "ftp_url" {
+  description = "URL the FTP site answers on."
+  value       = "ftp://${var.host_header}:${var.ftp_port}/"
 }
 
 output "application_pools" {
@@ -32,17 +32,17 @@ output "api_application_path" {
   value       = iis_web_application.api.path
 }
 
-output "assets_physical_path" {
-  description = "Physical path behind /assets, read back through the data source."
-  value       = data.iis_virtual_directory.assets.physical_path
+output "api_physical_path" {
+  description = "Physical path behind /api, read back through the data source."
+  value       = data.iis_web_application.api.physical_path
+}
+
+output "portal_bindings" {
+  description = "Bindings of the portal site, read back through the data source."
+  value       = data.iis_web_site.portal.binding
 }
 
 output "api_pool_identity" {
   description = "Identity the API pool runs as, read back through the data source."
   value       = data.iis_application_pool.api.process_model[0].identity_type
-}
-
-output "custom_header_ids" {
-  description = "Provider IDs of the response headers, in the form {site}_{path}_{name}."
-  value       = sort([for header in iis_custom_header.security : header.id])
 }

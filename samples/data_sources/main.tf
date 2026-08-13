@@ -1,8 +1,7 @@
 # Data sources
 #
-# The provider exposes four data sources for reading objects it does not
-# manage. Two of them work today; the other two are documented at the bottom
-# of this file with the errors they currently produce.
+# The provider exposes a data source for every resource it manages, for reading
+# objects it did not create.
 
 terraform {
   required_version = ">= 1.0"
@@ -43,18 +42,23 @@ resource "iis_web_site" "sample" {
   }
 }
 
-resource "iis_virtual_directory" "assets" {
-  name             = "assets"
-  web_site_name    = iis_web_site.sample.name
-  application_path = "/"
-  physical_path    = "C:\\inetpub\\wwwroot\\sample-datasource-site\\assets"
+resource "iis_web_application" "api" {
+  name                  = "api"
+  web_site_name         = iis_web_site.sample.name
+  application_pool_name = data.iis_application_pool.default.name
+  physical_path         = "C:\\inetpub\\wwwroot\\sample-datasource-site\\api"
 }
 
-# All three of name, web_site_name and application_path are required.
-data "iis_virtual_directory" "assets" {
-  name             = iis_virtual_directory.assets.name
-  web_site_name    = iis_web_site.sample.name
-  application_path = "/"
+# A site is read by name alone.
+data "iis_web_site" "sample" {
+  name = iis_web_site.sample.name
+}
+
+# An application is addressed below the site holding it, so both names are
+# required.
+data "iis_web_application" "api" {
+  name          = iis_web_application.api.name
+  web_site_name = iis_web_site.sample.name
 }
 
 output "default_pool_pipeline_mode" {
@@ -70,32 +74,11 @@ output "default_pool_recycling" {
   value = data.iis_application_pool.default.recycling[0]
 }
 
-output "assets_physical_path" {
-  value = data.iis_virtual_directory.assets.physical_path
+output "sample_site_bindings" {
+  description = "Bindings come back as a set of objects."
+  value       = data.iis_web_site.sample.binding
 }
 
-# --------------------------------------------------------------------------
-# Not usable yet
-# --------------------------------------------------------------------------
-
-# iis_web_site: reading one fails because the read path writes the site's
-# bindings into state while the data source schema has no `binding` attribute:
-#
-#   Error: Invalid address to set: []string{"binding"}
-#
-# data "iis_web_site" "existing" {
-#   name = "Default Web Site"
-# }
-
-# iis_web_application: `web_site_name` is marked computed on the data source,
-# so there is no way to say which site to look in:
-#
-#   Error: Value for unconfigurable attribute
-#   Can't configure a value for "web_site_name".
-#
-# ...and leaving it out makes the provider query with an empty site name.
-#
-# data "iis_web_application" "existing" {
-#   name          = "api"
-#   web_site_name = "Default Web Site"
-# }
+output "api_physical_path" {
+  value = data.iis_web_application.api.physical_path
+}

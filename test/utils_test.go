@@ -43,16 +43,13 @@ func parseBoolEnv(key string) bool {
 // Two kinds of leftovers accumulate. A run whose destroy did not complete
 // leaves the site and its application pool on the host, and the next run's
 // New-Website fails with "target element already exists". And IIS keeps the
-// per-site settings these tests exercise - default documents, custom headers,
-// authentication, HTTP redirects, directory browsing - in a web.config inside
-// the site's physical root rather than in applicationHost.config, which
-// Remove-Website does not touch; the collection sections have a unique key
-// attribute, so re-adding an entry that is still on disk fails with "Cannot
-// add duplicate collection entry", while the single-element sections quietly
-// start from the previous run's values instead of IIS defaults.
+// per-location settings in a web.config inside the site's physical root rather
+// than in applicationHost.config, which Remove-Website does not touch, so a
+// section left on disk would quietly start the next run from the previous
+// run's values instead of from IIS defaults.
 //
-// An application or virtual directory keeps its own settings in a web.config
-// under its own root, so any such path is passed as an extra path to clear.
+// An application keeps its own settings in a web.config under its own root, so
+// any such path is passed as an extra path to clear.
 func testAccResetSite(t *testing.T, siteName string, poolName string, physicalPath string, extraPaths ...string) {
 	t.Helper()
 

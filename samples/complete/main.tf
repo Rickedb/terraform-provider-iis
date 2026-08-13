@@ -2,35 +2,24 @@
 # one deployment:
 #
 #   sample-portal (site, :8090)
-#   |- /                 static content, anonymous, security headers
-#   |- /assets           virtual directory, directory browsing on
-#   |- /api              application in its own always-running pool,
-#   |                    Windows + Basic authentication
-#   |  \- /api/uploads   virtual directory served from outside the web root
+#   |- /                 static content in the shared web pool
+#   |- /api              application in its own always-running pool
 #   \- /legacy           application in a Classic/.NET 2.0/32-bit pool
 #
-#   sample-legacy (site, :8091)
-#   \- /                 redirects everything to the portal
+#   sample-files (FTP site, :8121)
+#   \- /                 content served over FTP
 #
 # Applying this creates real sites, pools and directories on the remote host.
 
 locals {
-  site_name        = "${var.name_prefix}-portal"
-  legacy_site_name = "${var.name_prefix}-legacy"
+  site_name     = "${var.name_prefix}-portal"
+  ftp_site_name = "${var.name_prefix}-files"
 
   # Content directories. The provider creates any that do not exist yet.
   site_root       = "${var.physical_root}\\${local.site_name}"
-  legacy_root     = "${var.physical_root}\\${local.legacy_site_name}"
   api_root        = "${var.physical_root}\\${local.site_name}\\api"
   legacy_app_root = "${var.physical_root}\\${local.site_name}\\legacy"
-  assets_root     = "${var.physical_root}\\${local.site_name}\\assets"
-  uploads_root    = "${var.physical_root}\\${local.site_name}\\api\\uploads"
-
-  security_headers = {
-    "X-Content-Type-Options" = "nosniff"
-    "X-Frame-Options"        = "SAMEORIGIN"
-    "Referrer-Policy"        = "strict-origin-when-cross-origin"
-  }
+  ftp_root        = "${var.ftp_physical_root}\\${local.ftp_site_name}"
 }
 
 # --------------------------------------------------------------------------
@@ -166,35 +155,26 @@ resource "iis_web_site" "portal" {
     preload                = false
     redirect_http_to_https = false
   }
-
-  # The ordered list of files served when a request targets a directory. IIS
-  # already inherits Default.htm, Default.asp, index.htm, index.html and
-  # iisstart.htm from machine config; these are tried ahead of those.
-  default_document {
-    value = "home.html"
-  }
-
-  default_document {
-    value = "dashboard.aspx"
-  }
 }
 
-# The old host name, kept alive only to send visitors to the portal.
-resource "iis_web_site" "legacy" {
-  name                  = local.legacy_site_name
-  physical_path         = local.legacy_root
-  application_pool_name = iis_application_pool.web.name
+# Content the same deployment publishes over FTP. FTP sites share the
+# IIS:\Sites collection with web sites, so this name has to be unique across
+# both, and it needs no application pool.
+resource "iis_ftp_site" "files" {
+  name          = local.ftp_site_name
+  physical_path = local.ftp_root
+
+  server_auto_start = true
+  allow_utf8        = true
 
   binding {
-    protocol    = "http"
-    ip          = "*"
-    port        = var.legacy_http_port
-    host_header = var.legacy_host_header
+    ip   = "*"
+    port = var.ftp_port
   }
 }
 
 # --------------------------------------------------------------------------
-# Applications and virtual directories
+# Applications
 # --------------------------------------------------------------------------
 
 resource "iis_web_application" "api" {
@@ -202,12 +182,6 @@ resource "iis_web_application" "api" {
   web_site_name         = iis_web_site.portal.name
   application_pool_name = iis_application_pool.api.name
   physical_path         = local.api_root
-
-  # Default documents are configured per location, so the application declares
-  # its own instead of taking the portal's.
-  default_document {
-    value = "swagger.html"
-  }
 }
 
 resource "iis_web_application" "legacy" {
@@ -215,132 +189,6 @@ resource "iis_web_application" "legacy" {
   web_site_name         = iis_web_site.portal.name
   application_pool_name = iis_application_pool.legacy.name
   physical_path         = local.legacy_app_root
-}
-
-# Static assets, served straight off the site root.
-resource "iis_virtual_directory" "assets" {
-  name             = "assets"
-  web_site_name    = iis_web_site.portal.name
-  application_path = "/"
-  physical_path    = local.assets_root
-}
-
-# Uploads live under the API application. Point physical_path at a data
-# volume or a UNC share and set username/password when the pool identity
-# cannot reach it.
-resource "iis_virtual_directory" "api_uploads" {
-  name             = "uploads"
-  web_site_name    = iis_web_site.portal.name
-  application_path = iis_web_application.api.name
-  physical_path    = local.uploads_root
-
-  username = ""
-  password = ""
-}
-
-# --------------------------------------------------------------------------
-# Authentication
-# --------------------------------------------------------------------------
-
-# The portal itself is public.
-resource "iis_authentication" "portal" {
-  web_site_name = iis_web_site.portal.name
-  path          = "/"
-
-  anonymous {
-    enabled  = true
-    username = "" # built-in IUSR
-    password = ""
-  }
-
-  windows {
-    enabled = false
-  }
-
-  basic {
-    enabled = false
-  }
-}
-
-# The API is not.
-resource "iis_authentication" "api" {
-  web_site_name = iis_web_site.portal.name
-  path          = iis_web_application.api.name
-
-  anonymous {
-    enabled = false
-  }
-
-  windows {
-    enabled = true
-  }
-
-  basic {
-    enabled              = true
-    default_logon_domain = var.logon_domain
-    realm                = var.host_header
-  }
-}
-
-# --------------------------------------------------------------------------
-# Response headers
-# --------------------------------------------------------------------------
-
-resource "iis_custom_header" "security" {
-  for_each = local.security_headers
-
-  web_site_name = iis_web_site.portal.name
-  path          = "/"
-  name          = each.key
-  value         = each.value
-}
-
-resource "iis_custom_header" "environment" {
-  web_site_name = iis_web_site.portal.name
-  path          = "/"
-  name          = "X-Sample-Environment"
-  value         = var.environment
-}
-
-resource "iis_custom_header" "api_version" {
-  web_site_name = iis_web_site.portal.name
-  path          = iis_web_application.api.name
-  name          = "X-Api-Version"
-  value         = "2"
-}
-
-# --------------------------------------------------------------------------
-# Directory browsing
-# --------------------------------------------------------------------------
-
-# Off at the root, the IIS default, stated explicitly so drift is corrected.
-resource "iis_directory_browsing" "portal" {
-  web_site_name = iis_web_site.portal.name
-  path          = "/"
-  enabled       = false
-}
-
-# On for /assets, so the folder listing is browsable.
-resource "iis_directory_browsing" "assets" {
-  web_site_name = iis_web_site.portal.name
-  path          = iis_virtual_directory.assets.name
-  enabled       = true
-}
-
-# --------------------------------------------------------------------------
-# Redirects
-# --------------------------------------------------------------------------
-
-# Everything on the old host name moves to the portal, permanently, keeping
-# the requested path.
-resource "iis_http_redirect" "legacy" {
-  web_site_name      = iis_web_site.legacy.name
-  path               = "/"
-  enabled            = true
-  destination        = "http://${var.host_header}:${var.http_port}/"
-  exact_destination  = false
-  child_only         = false
-  http_response_code = 301
 }
 
 # --------------------------------------------------------------------------
@@ -354,8 +202,11 @@ data "iis_application_pool" "api" {
   name = iis_application_pool.api.name
 }
 
-data "iis_virtual_directory" "assets" {
-  name             = iis_virtual_directory.assets.name
-  web_site_name    = iis_web_site.portal.name
-  application_path = "/"
+data "iis_web_site" "portal" {
+  name = iis_web_site.portal.name
+}
+
+data "iis_web_application" "api" {
+  name          = iis_web_application.api.name
+  web_site_name = iis_web_site.portal.name
 }

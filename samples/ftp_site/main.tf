@@ -1,7 +1,6 @@
 # iis_ftp_site
 #
-# An FTP site, with its bindings, SSL policy, authentication, authorization
-# rules and the rest of its <ftpServer> configuration. Every attribute is
+# An FTP site, with its physical path and its bindings. Every attribute is
 # spelled out below, defaults included, so this file doubles as a reference.
 #
 # The FTP publishing service has to be installed on the host first:
@@ -9,6 +8,13 @@
 #
 # FTP sites live in the same IIS:\Sites collection as web sites, so an FTP
 # site and a web site cannot share a name. They need no application pool.
+#
+# The rest of the <ftpServer> configuration - SSL policy, authentication,
+# authorization rules, user isolation and so on - is not managed by this
+# provider yet, so a new site keeps whatever IIS defaults to. Note that IIS
+# defaults an FTP site to requiring SSL on both channels and to authorizing
+# nobody, so a site created here is not reachable until those are configured
+# out of band.
 
 terraform {
   required_version = ">= 1.0"
@@ -30,11 +36,6 @@ provider "iis" {
   # password = "your-password-here"
 }
 
-# A minimal FTP site: plain FTP, anonymous read-only access.
-#
-# IIS defaults an FTP site to requiring SSL on both channels, which needs a
-# certificate. This sample allows plain FTP instead so it runs on a host with
-# no certificate installed - see the "secure" site below for the other way.
 resource "iis_ftp_site" "public" {
   # Required. Unique across all sites, FTP and web alike; changing it
   # recreates the site.
@@ -70,164 +71,16 @@ resource "iis_ftp_site" "public" {
     # host names.
     host_header = ""
   }
-
-  ssl {
-    # SslAllow | SslRequire | SslRequireCredentialsOnly. IIS defaults to
-    # SslRequire; plain FTP needs SslAllow.
-    control_channel_policy = "SslAllow"
-
-    # SslAllow | SslRequire | SslDeny. IIS defaults to SslRequire.
-    data_channel_policy = "SslAllow"
-
-    # Required by any policy other than SslAllow on both channels.
-    certificate_thumbprint = ""
-
-    # Store the certificate above lives in. Defaults to "MY".
-    certificate_store_name = "MY"
-
-    # Whether clients have to negotiate 128-bit SSL. Defaults to false.
-    require_ssl128 = false
-  }
-
-  authentication {
-    anonymous {
-      enabled = true
-
-      # The Windows account anonymous clients are mapped onto.
-      username = "IUSR"
-      password = ""
-
-      # Domain a user name that carries none is looked up in.
-      default_logon_domain = ""
-
-      # Interactive | Batch | Network | ClearText. Defaults to ClearText.
-      logon_method = "ClearText"
-    }
-
-    basic {
-      enabled              = false
-      default_logon_domain = ""
-      logon_method         = "ClearText"
-    }
-
-    # Authenticates clients by the certificate they present on the SSL control
-    # channel. Needs an SSL policy that requires encryption.
-    client_certificate {
-      enabled = false
-    }
-  }
-
-  user_isolation {
-    # None | StartInUsersDirectory | IsolateAllDirectories |
-    # IsolateRootDirectoryOnly. "None" puts every user in the site root.
-    mode = "None"
-  }
-
-  # Authorization rules, in the order IIS stores them. A site with no rules
-  # lets nobody in, so an anonymous site needs at least one.
-  authorization {
-    # Allow | Deny. Defaults to Allow.
-    access_type = "Allow"
-
-    # "*" is all users, "?" is anonymous ones.
-    users = ["*"]
-
-    # Windows groups the rule applies to.
-    roles = []
-
-    # Read, Write, or both.
-    permissions = ["Read"]
-  }
-
-  connections {
-    max_connections          = 4294967295
-    control_channel_timeout  = 120
-    data_channel_timeout     = 30
-    unauthenticated_timeout  = 30
-    min_bytes_per_second     = 240
-    max_bandwidth            = 4294967295
-    reset_on_max_connections = false
-    server_listen_backlog    = 60
-  }
-
-  messages {
-    banner                      = "Sample FTP server"
-    greeting                    = "Welcome."
-    exit                        = "Goodbye."
-    max_clients                 = "Too many clients, try again later."
-    suppress_default_banner     = false
-    allow_local_detailed_errors = true
-
-    # Whether variables such as %UserName% are expanded before sending.
-    expand_variables = false
-  }
-
-  file_handling {
-    keep_partial_uploads           = false
-    allow_replace_on_rename        = false
-    allow_read_uploads_in_progress = false
-  }
-
-  firewall_support {
-    # The address clients are told to open passive data connections to. Set it
-    # to the firewall's external address when the server is behind NAT.
-    external_ip4_address = ""
-  }
 }
 
-# An authenticated, writable site, isolated per user.
-#
-# Basic authentication sends credentials in the clear, so this one requires SSL
-# on the control channel - which means certificate_thumbprint has to name a
-# certificate present in the store on the host. Fill it in before applying.
-resource "iis_ftp_site" "secure" {
-  name          = "sample-ftp-secure"
-  physical_path = "C:\\inetpub\\ftproot\\sample-ftp-secure"
+# A second site on its own port, bound to a single address.
+resource "iis_ftp_site" "internal" {
+  name          = "sample-ftp-internal"
+  physical_path = "C:\\inetpub\\ftproot\\sample-ftp-internal"
 
   binding {
     ip   = "*"
     port = 8122
-  }
-
-  ssl {
-    control_channel_policy = "SslRequire"
-    data_channel_policy    = "SslAllow"
-
-    # Thumbprint of a certificate in LocalMachine\MY, e.g.
-    #   Get-ChildItem Cert:\LocalMachine\My | Select-Object Thumbprint, Subject
-    certificate_thumbprint = ""
-    certificate_store_name = "MY"
-  }
-
-  authentication {
-    anonymous {
-      enabled = false
-    }
-
-    basic {
-      enabled = true
-    }
-  }
-
-  # Each user starts in, and is confined to, a directory named after them
-  # below the site root - so C:\inetpub\ftproot\sample-ftp-secure\LocalUser\
-  # has to hold a directory per account that may connect.
-  user_isolation {
-    mode = "IsolateAllDirectories"
-  }
-
-  # Rules are evaluated in the order declared. Everyone who authenticates may
-  # read and write; the Guests group is kept out of writing regardless.
-  authorization {
-    access_type = "Allow"
-    users       = ["*"]
-    permissions = ["Read", "Write"]
-  }
-
-  authorization {
-    access_type = "Deny"
-    roles       = ["Guests"]
-    permissions = ["Write"]
   }
 }
 

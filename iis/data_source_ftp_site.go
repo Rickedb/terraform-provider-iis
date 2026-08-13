@@ -45,12 +45,5 @@ func dataSourceFtpSiteRead(ctx context.Context, d *schema.ResourceData, m interf
 		return diag.FromErr(err)
 	}
 
-	// The authorization rules are not part of the site element, so they are
-	// read separately. A data source has no prior state saying what is managed,
-	// so it takes whatever the site declares locally.
-	if err = readFtpAuthorization(client, d, true); err != nil {
-		return diag.FromErr(err)
-	}
-
 	return nil
 }

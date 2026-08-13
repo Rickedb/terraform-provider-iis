@@ -14,11 +14,9 @@ iis_password = "your-password-here"
 # iis_use_tls  = false
 # iis_insecure = false
 
-# name_prefix        = "sample"
-# physical_root      = "C:\\inetpub\\wwwroot"
-# http_port          = 8090
-# legacy_http_port   = 8091
-# host_header        = "sample-portal.local"
-# legacy_host_header = "sample-legacy.local"
-# logon_domain       = "CONTOSO"
-# environment        = "staging"
+# name_prefix       = "sample"
+# physical_root     = "C:\\inetpub\\wwwroot"
+# ftp_physical_root = "C:\\inetpub\\ftproot"
+# http_port         = 8090
+# ftp_port          = 8121
+# host_header       = "sample-portal.local"

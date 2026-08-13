@@ -55,9 +55,6 @@ func resourceWebApplication() *schema.Resource {
 				Required:         true,
 				ValidateDiagFunc: isValidPath(true),
 			},
-			// The nested blocks the application owns at its path, each of
-			// which lives in the file named after it.
-			webAppSchema.DefaultDocumentSchema.Key: defaultDocumentBlock(),
 		},
 	}
 }
@@ -75,10 +72,6 @@ func resourceWebApplicationRead(ctx context.Context, d *schema.ResourceData, m i
 
 	if err = mapWebApplicationToResourceData(*webApplication, d); err != nil {
 		d.SetId("")
-		return diag.FromErr(err)
-	}
-
-	if err = readDefaultDocument(client, d, site, name, false); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -102,14 +95,6 @@ func resourceWebApplicationCreate(ctx context.Context, d *schema.ResourceData, m
 
 	d.SetId(fmt.Sprintf("%s_%s", webApplication.Site, webApplication.Name))
 
-	// The application has to exist before its configuration can be addressed,
-	// so the blocks are written after it rather than as part of it. The
-	// location they apply to is the application itself, which IIS addresses by
-	// its name below the site.
-	if err := applyDefaultDocument(client, d, webApplication.Site, webApplication.Name); err != nil {
-		return diag.FromErr(err)
-	}
-
 	return nil
 }
 
@@ -127,10 +112,6 @@ func resourceWebApplicationUpdate(ctx context.Context, d *schema.ResourceData, m
 	err := client.UpdateWebApplication(webApplicationRequest)
 	if err != nil {
 		d.SetId("")
-		return diag.FromErr(err)
-	}
-
-	if err = applyDefaultDocument(client, d, webApplicationRequest.Site, webApplicationRequest.Name); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -166,12 +147,6 @@ func importWebApplicationState(ctx context.Context, d *schema.ResourceData, meta
 	}
 
 	if err = mapWebApplicationToResourceData(*webApplication, d); err != nil {
-		return nil, err
-	}
-
-	// No prior state says what this application manages, so import takes what
-	// it declares locally.
-	if err = readDefaultDocument(client, d, webApplication.Site, webApplication.Name, true); err != nil {
 		return nil, err
 	}
 

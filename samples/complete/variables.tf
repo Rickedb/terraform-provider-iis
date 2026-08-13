@@ -49,38 +49,31 @@ variable "physical_root" {
   }
 }
 
+variable "ftp_physical_root" {
+  description = "Directory on the remote host under which the FTP site's content directory is created. Windows drive path, backslashes only."
+  type        = string
+  default     = "C:\\inetpub\\ftproot"
+
+  validation {
+    condition     = can(regex("^[a-zA-Z]:\\\\", var.ftp_physical_root))
+    error_message = "ftp_physical_root must be a Windows drive path such as C:\\inetpub\\ftproot."
+  }
+}
+
 variable "http_port" {
   description = "Port the portal site listens on."
   type        = number
   default     = 8090
 }
 
-variable "legacy_http_port" {
-  description = "Port the legacy redirect site listens on."
+variable "ftp_port" {
+  description = "Port the FTP site listens on. FTP and HTTP sites cannot share a port."
   type        = number
-  default     = 8091
+  default     = 8121
 }
 
 variable "host_header" {
   description = "Host name clients use to reach the portal site."
   type        = string
   default     = "sample-portal.local"
-}
-
-variable "legacy_host_header" {
-  description = "Old host name that should redirect to the portal site."
-  type        = string
-  default     = "sample-legacy.local"
-}
-
-variable "logon_domain" {
-  description = "Domain assumed for Basic authentication when the client sends a bare user name."
-  type        = string
-  default     = "CONTOSO"
-}
-
-variable "environment" {
-  description = "Value published in the X-Sample-Environment response header."
-  type        = string
-  default     = "staging"
 }

@@ -27,10 +27,13 @@ func dataSourceWebApplication() *schema.Resource {
 				Type:        schema.TypeString,
 				Required:    true,
 			},
+			// The site is an input here, not a result: an application is
+			// addressed by its name below the site holding it, and the read
+			// cannot look one up without knowing both.
 			webAppSchema.Site: {
-				Description: "Configures this web application to run in the specified application pool",
+				Description: "The web site the application belongs to",
 				Type:        schema.TypeString,
-				Computed:    true,
+				Required:    true,
 			},
 			webAppSchema.ApplicationPoolName: {
 				Description: "Configures this web application to run in the specified application pool",
