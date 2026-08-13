@@ -78,6 +78,7 @@ func Provider() *schema.Provider {
 		ResourcesMap: map[string]*schema.Resource{
 			"iis_application_pool":   resourceApplicationPool(),
 			"iis_web_site":           resourceWebsite(),
+			"iis_ftp_site":           resourceFtpSite(),
 			"iis_web_application":    resourceWebApplication(),
 			"iis_virtual_directory":  resourceVirtualDirectory(),
 			"iis_authentication":     resourceAuthentication(),
@@ -88,6 +89,7 @@ func Provider() *schema.Provider {
 		DataSourcesMap: map[string]*schema.Resource{
 			"iis_application_pool":  dataSourceApplicationPool(),
 			"iis_web_site":          dataSourceWebSite(),
+			"iis_ftp_site":          dataSourceFtpSite(),
 			"iis_web_application":   dataSourceWebApplication(),
 			"iis_virtual_directory": dataSourceVirtualDirectory(),
 		},

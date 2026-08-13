@@ -7,11 +7,12 @@
     Run this script as Administrator, once, inside the Windows VM. It:
       - Enables and configures WinRM for NTLM authentication over HTTP.
       - Opens the firewall for WinRM and for the ports used by the
-        acceptance tests (7272/7273/7271 by default).
+        acceptance tests (7272/7273/7271 by default, plus 7290-7299 for
+        the FTP site tests).
       - Installs IIS along with the management tools and the extra
         features exercised by the provider's resources (Basic/Windows
         auth, HTTP redirect, custom headers, directory browsing, default
-        document).
+        document, FTP publishing).
 
     This script does NOT create a user account or configure a static IP.
     You are expected to have already provisioned a local administrator
@@ -44,10 +45,16 @@ foreach ($port in 7271, 7272, 7273) {
     New-NetFirewallRule -DisplayName "IIS e2e test port $port" -Direction Inbound -Protocol TCP -LocalPort $port -Action Allow -ErrorAction SilentlyContinue | Out-Null
 }
 
+Write-Host "Opening firewall for e2e test FTP ports..."
+foreach ($port in 7290..7299) {
+    New-NetFirewallRule -DisplayName "IIS e2e test FTP port $port" -Direction Inbound -Protocol TCP -LocalPort $port -Action Allow -ErrorAction SilentlyContinue | Out-Null
+}
+
 Write-Host "Installing IIS and required features..."
 Install-WindowsFeature -Name Web-Server, Web-Mgmt-Tools, Web-Mgmt-Console, `
     Web-Basic-Auth, Web-Windows-Auth, Web-Http-Redirect, `
-    Web-Dir-Browsing, Web-Default-Doc, Web-Http-Errors, Web-Static-Content
+    Web-Dir-Browsing, Web-Default-Doc, Web-Http-Errors, Web-Static-Content, `
+    Web-Ftp-Server, Web-Ftp-Service, Web-Ftp-Ext
 
 Write-Host ""
 Write-Host "Done. Verify WinRM is reachable from your Linux host with:"

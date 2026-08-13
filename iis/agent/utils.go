@@ -1,6 +1,25 @@
 package agent
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
+
+// ensurePhysicalPathScript creates the given content directory if it is not
+// there yet, and leaves it in $path for the rest of the script to refer to.
+//
+// IIS does not create the directory a site points at, and a site whose content
+// directory does not exist answers every request with a 500, so every resource
+// that owns a physical path opens with this.
+func ensurePhysicalPathScript(physicalPath string) string {
+	return fmt.Sprintf(`
+		$path=%s
+		if (!(Test-Path $path)){
+			New-Item -ItemType Directory -Path $path;
+			icacls $path /grant "IIS_IUSRS:(OI)(CI)F" /T
+		}
+	`, psQuote(physicalPath))
+}
 
 func toPascalCase(value bool) string {
 	bVal := "False"

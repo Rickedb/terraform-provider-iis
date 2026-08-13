@@ -119,14 +119,9 @@ func (client Client) CreateWebSite(webSite WebSite) (*WebSite, error) {
 		appPool = fmt.Sprintf(" -ApplicationPool %s", psQuote(webSite.ApplicationPoolName))
 	}
 
-	command := fmt.Sprintf(`
-		$path=%s
-		if (!(Test-Path $path)){
-            New-Item -ItemType Directory -Path $path;
-			icacls $path /grant "IIS_IUSRS:(OI)(CI)F" /T
-        }
+	command := fmt.Sprintf(`%s
 		New-Website -Name %s -PhysicalPath $path%s%s;
-	`, psQuote(physicalPath), psQuote(webSite.Name), appPool, newWebSiteBindingArgs(webSite.Bindings))
+	`, ensurePhysicalPathScript(physicalPath), psQuote(webSite.Name), appPool, newWebSiteBindingArgs(webSite.Bindings))
 	_, err := client.Execute(command)
 	if err != nil {
 		return nil, err
@@ -162,13 +157,7 @@ func (client Client) updateWebSite(webSite WebSite) error {
 	var sb strings.Builder
 	physicalPath := strings.ReplaceAll(webSite.PhysicalPath, "/", `\`)
 	sb.WriteString(`Import-Module WebAdministration;`)
-	sb.WriteString(fmt.Sprintf(`
-		$path=%s
-		if (!(Test-Path $path)){
-            New-Item -ItemType Directory -Path $path;
-			icacls $path /grant "IIS_IUSRS:(OI)(CI)F" /T
-        }
-	`, psQuote(physicalPath)))
+	sb.WriteString(ensurePhysicalPathScript(physicalPath))
 
 	path := psQuote(fmt.Sprintf(`IIS:\Sites\%s`, webSite.Name))
 	setProp := fmt.Sprintf(`Set-ItemProperty -Path %s`, path)

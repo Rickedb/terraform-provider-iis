@@ -10,6 +10,7 @@ included, so the files double as a reference.
 | --- | --- |
 | [application_pool/](application_pool/) | `iis_application_pool` — process model, recycling, CPU limits, rapid-fail protection, and a pool running as a specific user |
 | [web_site/](web_site/) | `iis_web_site` — multiple bindings, HTTPS/SNI, failed request tracing, HSTS |
+| [ftp_site/](ftp_site/) | `iis_ftp_site` — anonymous read-only and authenticated writable FTP, FTPS, user isolation, authorization rules |
 | [web_application/](web_application/) | `iis_web_application` — an application under a site, isolated in its own pool |
 | [virtual_directory/](virtual_directory/) | `iis_virtual_directory` — on the site root and under an application, with impersonation |
 | [authentication/](authentication/) | `iis_authentication` — anonymous, Windows and Basic, at the site root and per application |
@@ -61,11 +62,13 @@ entry pointing at the freshly built binary skips the install step, and
 - **Ports and host names.** Each sample binds a different port in the
   8080-8091 range so several can coexist; the host names are `*.local`
   placeholders. Point a `hosts` entry at the server, or just use the port with
-  no host header where the sample provides one.
+  no host header where the sample provides one. The FTP sample binds
+  8121/8122 instead, since FTP and HTTP sites cannot share a port.
 - **Optional role features.** Windows/Basic authentication, HTTP redirection,
-  directory browsing, default documents and failed request tracing are
-  separate IIS features. `scripts/e2e-vm-setup.ps1` installs all of them; each
-  sample notes the `Install-WindowsFeature` it needs at the top.
+  directory browsing, default documents, failed request tracing and FTP
+  publishing are separate IIS features. `scripts/e2e-vm-setup.ps1` installs
+  all of them; each sample notes the `Install-WindowsFeature` it needs at the
+  top.
 - **Config-section writes are not concurrency safe.** `iis_authentication`,
   `iis_custom_header`, `iis_directory_browsing` and `iis_http_redirect` all
   edit the same `web.config` under the site's physical path. Terraform writes
@@ -94,3 +97,9 @@ Behaviour of the provider as it stands, not of the samples:
   the read writes.
 - The `iis_web_application` data source marks `web_site_name` computed, so
   there is no way to say which site to search.
+- `iis_ftp_site` does not cover every part of an FTP site's `<ftpServer>`
+  configuration yet. Log file settings, directory browsing flags, command
+  filtering, data channel security, client certificate validation, custom
+  authentication and authorization providers, and the `ActiveDirectory` and
+  `Custom` user isolation modes are all left at whatever the host has — the
+  resource neither reads nor writes them.

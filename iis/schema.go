@@ -274,6 +274,211 @@ var webSiteSchema = webSiteSchemaKeys{
 	},
 }
 
+// An FTP site is a site like any other to IIS - same IIS:\Sites collection,
+// same bindings, same physical path - so the keys it shares with iis_web_site
+// are spelled the same way. Everything below `binding` describes the
+// <ftpServer> element, which only an FTP site has, and so is named after the
+// IIS configuration element it configures rather than after the site.
+type ftpSiteSchemaKeys struct {
+	Id                    string
+	Name                  string
+	State                 string
+	PhysicalPath          string
+	Username              string
+	Password              string
+	ServerAutoStart       string
+	AllowUtf8             string
+	BindingSchema         ftpBindingSchemaKeys
+	SslSchema             ftpSslSchemaKeys
+	AuthenticationSchema  ftpAuthenticationSchemaKeys
+	AuthorizationSchema   ftpAuthorizationSchemaKeys
+	UserIsolationSchema   ftpUserIsolationSchemaKeys
+	ConnectionsSchema     ftpConnectionsSchemaKeys
+	MessagesSchema        ftpMessagesSchemaKeys
+	FileHandlingSchema    ftpFileHandlingSchemaKeys
+	FirewallSupportSchema ftpFirewallSupportSchemaKeys
+}
+
+type ftpBindingSchemaKeys struct {
+	Key        string
+	Ip         string
+	Port       string
+	HostHeader string
+}
+
+type ftpSslSchemaKeys struct {
+	Key                   string
+	ControlChannelPolicy  string
+	DataChannelPolicy     string
+	CertificateThumbprint string
+	CertificateStoreName  string
+	RequireSsl128         string
+}
+
+type ftpAuthenticationSchemaKeys struct {
+	Key                  string
+	AnonymousKey         string
+	Anonymous            ftpAnonymousAuthenticationSchemaKeys
+	BasicKey             string
+	Basic                ftpBasicAuthenticationSchemaKeys
+	ClientCertificateKey string
+	ClientCertificate    ftpClientCertificateAuthenticationSchemaKeys
+}
+
+type ftpAnonymousAuthenticationSchemaKeys struct {
+	Enabled            string
+	Username           string
+	Password           string
+	DefaultLogonDomain string
+	LogonMethod        string
+}
+
+type ftpBasicAuthenticationSchemaKeys struct {
+	Enabled            string
+	DefaultLogonDomain string
+	LogonMethod        string
+}
+
+type ftpClientCertificateAuthenticationSchemaKeys struct {
+	Enabled string
+}
+
+type ftpAuthorizationSchemaKeys struct {
+	Key         string
+	AccessType  string
+	Users       string
+	Roles       string
+	Permissions string
+}
+
+type ftpUserIsolationSchemaKeys struct {
+	Key  string
+	Mode string
+}
+
+type ftpConnectionsSchemaKeys struct {
+	Key                    string
+	MaxConnections         string
+	ControlChannelTimeout  string
+	DataChannelTimeout     string
+	UnauthenticatedTimeout string
+	MinBytesPerSecond      string
+	MaxBandwidth           string
+	ResetOnMaxConnections  string
+	ServerListenBacklog    string
+}
+
+type ftpMessagesSchemaKeys struct {
+	Key                      string
+	Banner                   string
+	Greeting                 string
+	Exit                     string
+	MaxClients               string
+	SuppressDefaultBanner    string
+	AllowLocalDetailedErrors string
+	ExpandVariables          string
+}
+
+type ftpFileHandlingSchemaKeys struct {
+	Key                        string
+	KeepPartialUploads         string
+	AllowReplaceOnRename       string
+	AllowReadUploadsInProgress string
+}
+
+type ftpFirewallSupportSchemaKeys struct {
+	Key                string
+	ExternalIp4Address string
+}
+
+var ftpSiteSchema = ftpSiteSchemaKeys{
+	Id:              "id",
+	Name:            "name",
+	State:           "state",
+	PhysicalPath:    "physical_path",
+	Username:        "username",
+	Password:        "password",
+	ServerAutoStart: "server_auto_start",
+	AllowUtf8:       "allow_utf8",
+	BindingSchema: ftpBindingSchemaKeys{
+		Key:        "binding",
+		Ip:         "ip",
+		Port:       "port",
+		HostHeader: "host_header",
+	},
+	SslSchema: ftpSslSchemaKeys{
+		Key:                   "ssl",
+		ControlChannelPolicy:  "control_channel_policy",
+		DataChannelPolicy:     "data_channel_policy",
+		CertificateThumbprint: "certificate_thumbprint",
+		CertificateStoreName:  "certificate_store_name",
+		RequireSsl128:         "require_ssl128",
+	},
+	AuthenticationSchema: ftpAuthenticationSchemaKeys{
+		Key:          "authentication",
+		AnonymousKey: "anonymous",
+		Anonymous: ftpAnonymousAuthenticationSchemaKeys{
+			Enabled:            "enabled",
+			Username:           "username",
+			Password:           "password",
+			DefaultLogonDomain: "default_logon_domain",
+			LogonMethod:        "logon_method",
+		},
+		BasicKey: "basic",
+		Basic: ftpBasicAuthenticationSchemaKeys{
+			Enabled:            "enabled",
+			DefaultLogonDomain: "default_logon_domain",
+			LogonMethod:        "logon_method",
+		},
+		ClientCertificateKey: "client_certificate",
+		ClientCertificate: ftpClientCertificateAuthenticationSchemaKeys{
+			Enabled: "enabled",
+		},
+	},
+	AuthorizationSchema: ftpAuthorizationSchemaKeys{
+		Key:         "authorization",
+		AccessType:  "access_type",
+		Users:       "users",
+		Roles:       "roles",
+		Permissions: "permissions",
+	},
+	UserIsolationSchema: ftpUserIsolationSchemaKeys{
+		Key:  "user_isolation",
+		Mode: "mode",
+	},
+	ConnectionsSchema: ftpConnectionsSchemaKeys{
+		Key:                    "connections",
+		MaxConnections:         "max_connections",
+		ControlChannelTimeout:  "control_channel_timeout",
+		DataChannelTimeout:     "data_channel_timeout",
+		UnauthenticatedTimeout: "unauthenticated_timeout",
+		MinBytesPerSecond:      "min_bytes_per_second",
+		MaxBandwidth:           "max_bandwidth",
+		ResetOnMaxConnections:  "reset_on_max_connections",
+		ServerListenBacklog:    "server_listen_backlog",
+	},
+	MessagesSchema: ftpMessagesSchemaKeys{
+		Key:                      "messages",
+		Banner:                   "banner",
+		Greeting:                 "greeting",
+		Exit:                     "exit",
+		MaxClients:               "max_clients",
+		SuppressDefaultBanner:    "suppress_default_banner",
+		AllowLocalDetailedErrors: "allow_local_detailed_errors",
+		ExpandVariables:          "expand_variables",
+	},
+	FileHandlingSchema: ftpFileHandlingSchemaKeys{
+		Key:                        "file_handling",
+		KeepPartialUploads:         "keep_partial_uploads",
+		AllowReplaceOnRename:       "allow_replace_on_rename",
+		AllowReadUploadsInProgress: "allow_read_uploads_in_progress",
+	},
+	FirewallSupportSchema: ftpFirewallSupportSchemaKeys{
+		Key:                "firewall_support",
+		ExternalIp4Address: "external_ip4_address",
+	},
+}
+
 type webApplicationSchemaKeys struct {
 	Id                    string
 	Path                  string
