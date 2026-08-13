@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 )
 
 // parseIntEnv parses the given environment variable as an int, returning 0
@@ -82,6 +85,24 @@ func testAccResetSite(t *testing.T, siteName string, poolName string, physicalPa
 	}
 
 	t.Fatalf("failed to reset leftover state for site %s: %s", siteName, err)
+}
+
+// testAccCheckPathAbsent asserts that the given directory is not on the host,
+// for the resources that take their content directory with them when they go.
+func testAccCheckPathAbsent(path string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		script := fmt.Sprintf("if (Test-Path -LiteralPath %s) { 'present' } else { 'absent' }", psQuote(path))
+		out, err := testAccClient().ExecuteQuery(script)
+		if err != nil {
+			return fmt.Errorf("could not check whether %q is still on the host: %w", path, err)
+		}
+
+		if strings.TrimSpace(string(*out)) != "absent" {
+			return fmt.Errorf("directory %q is still on the host", path)
+		}
+
+		return nil
+	}
 }
 
 // psQuote mirrors the provider's own PowerShell string quoting for values
