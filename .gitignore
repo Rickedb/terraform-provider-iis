@@ -23,3 +23,12 @@ go.work.sum
 
 # env file
 .env
+.env.e2e
+
+# Terraform state and plugin cache left behind by running the samples
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+crash.log

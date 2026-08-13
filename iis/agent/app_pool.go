@@ -58,10 +58,10 @@ type PipelineMode string
 type CPU struct {
 	Limit int64 `json:"Limit"`
 	//LimitInterval            int64  `json:"limit_interval"`
-	Action                   string `json:"Action"`
-	ProcessorAffinityEnabled bool   `json:"SmpAffinitized"`
-	ProcessorAffinityMask32  int64  `json:"SmpProcessorAffinityMask"`
-	ProcessorAffinityMask64  int64  `json:"SmpProcessorAffinityMask2"`
+	Action                   ProcessorAction `json:"Action"`
+	ProcessorAffinityEnabled bool            `json:"SmpAffinitized"`
+	ProcessorAffinityMask32  int64           `json:"SmpProcessorAffinityMask"`
+	ProcessorAffinityMask64  int64           `json:"SmpProcessorAffinityMask2"`
 }
 
 type JsonProcessModel struct {
@@ -80,6 +80,7 @@ type JsonProcessModel struct {
 
 type IdentityType string
 type IdleTimeoutAction string
+type ProcessorAction string
 
 type Failure struct {
 	OrphanWorkerProcessEnabled    bool                     `json:"OrphanWorkerProcess"`
@@ -122,7 +123,7 @@ type PeriodicRestart struct {
 func (client Client) GetAppPool(name string) (*ApplicationPool, error) {
 	var response applicationPoolResponse
 	command := fmt.Sprintf("Get-IISAppPool -Name %s -WarningAction Stop | ConvertTo-Json -Compress", psQuote(name))
-	bytes, err := client.Execute(command)
+	bytes, err := client.ExecuteQuery(command)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +132,10 @@ func (client Client) GetAppPool(name string) (*ApplicationPool, error) {
 		return nil, fmt.Errorf("application pool '%s' could not be found at the host", name)
 	}
 
-	json.Unmarshal(*bytes, &response)
+	if err := json.Unmarshal(*bytes, &response); err != nil {
+		return nil, fmt.Errorf("could not decode application pool '%s': %w", name, err)
+	}
+
 	appPool := mapToApplicationPool(&response)
 	return appPool, nil
 }
@@ -202,7 +206,7 @@ func (client Client) updateAppPool(appPool ApplicationPool) error {
 	sb.WriteString(fmt.Sprintf(`%s -Name recycling.periodicRestart.memory -Value %d;`, setProp, appPool.Recycling.PeriodicRestart.VirtualMemory))
 
 	sb.WriteString(fmt.Sprintf(`%s -Name cpu.limit -Value %d;`, setProp, appPool.CPU.Limit))
-	sb.WriteString(fmt.Sprintf(`%s -Name cpu.action -Value %s;`, setProp, psQuote(appPool.CPU.Action)))
+	sb.WriteString(fmt.Sprintf(`%s -Name cpu.action -Value %s;`, setProp, psQuote(string(appPool.CPU.Action))))
 	sb.WriteString(fmt.Sprintf(`%s -Name cpu.smpAffinitized -Value %s;`, setProp, psQuote(toPascalCase(appPool.CPU.ProcessorAffinityEnabled))))
 	sb.WriteString(fmt.Sprintf(`%s -Name cpu.smpProcessorAffinityMask -Value %d;`, setProp, appPool.CPU.ProcessorAffinityMask32))
 	sb.WriteString(fmt.Sprintf(`%s -Name cpu.smpProcessorAffinityMask2 -Value %d;`, setProp, appPool.CPU.ProcessorAffinityMask64))
@@ -254,11 +258,13 @@ func (l *LoadBalancerCapabilities) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
+	// Values are Microsoft.Web.Administration.LoadBalancerCapabilities, which
+	// starts at 1 rather than 0.
 	switch number {
-	case 0:
-		*l = "HttpLevel"
 	case 1:
 		*l = "TcpLevel"
+	case 2:
+		*l = "HttpLevel"
 	default:
 		*l = "Unknown"
 	}
@@ -337,6 +343,27 @@ func (state *IdentityType) UnmarshalJSON(data []byte) error {
 		*state = "SpecificUser"
 	case 4:
 		*state = "ApplicationPoolIdentity"
+	default:
+		*state = "Unknown"
+	}
+	return nil
+}
+
+func (state *ProcessorAction) UnmarshalJSON(data []byte) error {
+	var number int
+	if err := json.Unmarshal(data, &number); err != nil {
+		return err
+	}
+
+	switch number {
+	case 0:
+		*state = "NoAction"
+	case 1:
+		*state = "KillW3wp"
+	case 2:
+		*state = "Throttle"
+	case 3:
+		*state = "ThrottleUnderLoad"
 	default:
 		*state = "Unknown"
 	}

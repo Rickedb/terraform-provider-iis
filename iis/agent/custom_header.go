@@ -20,11 +20,14 @@ func customHeaderPSPath(site string, path string) string {
 
 func (client Client) GetCustomHeader(site string, path string, name string) (*CustomHeader, error) {
 	psPath := psQuote(customHeaderPSPath(site, path))
+	// -Name is mandatory; "." selects the matched <add> element itself, and
+	// Select-Object narrows it to the two attributes CustomHeader expects
+	// rather than the whole ConfigurationElement.
 	command := fmt.Sprintf(`
-		Get-WebConfigurationProperty -Filter "/system.webServer/httpProtocol/customHeaders/add[@name='%s']" -PSPath %s | ConvertTo-Json -Compress
+		Get-WebConfigurationProperty -Filter "/system.webServer/httpProtocol/customHeaders/add[@name='%s']" -PSPath %s -Name "." | Select-Object -Property name, value | ConvertTo-Json -Compress
 	`, xpathEscape(name), psPath)
 
-	bytes, err := client.Execute(command)
+	bytes, err := client.ExecuteQuery(command)
 	if err != nil {
 		return nil, err
 	}

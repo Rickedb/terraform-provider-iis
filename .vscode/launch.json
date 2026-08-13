@@ -10,7 +10,16 @@
             "request": "launch",
             "mode": "test",
             "program": "${file}",
-            "env": {},
+            // Same reasons as .vscode/settings.json: the e2e build tag is
+            // needed for the test files to compile at all, and TF_ACC gates
+            // the acceptance tests. Credentials come from .env.e2e.
+            "buildFlags": "-tags=e2e",
+            "envFile": "${workspaceFolder}/.env.e2e",
+            "env": {
+                "TF_ACC": "1",
+                "TF_CLI_ARGS_apply": "-parallelism=1",
+                "TF_CLI_ARGS_destroy": "-parallelism=1"
+            },
             "args": [],
             "showLog": true
         }     

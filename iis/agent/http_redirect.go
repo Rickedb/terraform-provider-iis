@@ -8,11 +8,45 @@ import (
 type HttpRedirect struct {
 	Site             string
 	Path             string
-	Enabled          bool   `json:"enabled"`
-	Destination      string `json:"destination"`
-	ExactDestination bool   `json:"exactDestination"`
-	ChildOnly        bool   `json:"childOnly"`
-	HttpResponseCode int    `json:"httpResponseStatus"`
+	Enabled          bool             `json:"enabled"`
+	Destination      string           `json:"destination"`
+	ExactDestination bool             `json:"exactDestination"`
+	ChildOnly        bool             `json:"childOnly"`
+	HttpResponseCode HttpResponseCode `json:"httpResponseStatus"`
+}
+
+// HttpResponseCode is the status code of an httpRedirect section. IIS accepts
+// the numeric code when writing the attribute but always reads it back as the
+// schema's friendly name ("Found" rather than 302), so the code is unmarshaled
+// through the same mapping the IIS_schema.xml enum declares.
+type HttpResponseCode int
+
+var httpResponseCodeNames = map[string]HttpResponseCode{
+	"Permanent":    301,
+	"Found":        302,
+	"Temporary":    307,
+	"PermRedirect": 308,
+}
+
+func (code *HttpResponseCode) UnmarshalJSON(data []byte) error {
+	var numeric int
+	if err := json.Unmarshal(data, &numeric); err == nil {
+		*code = HttpResponseCode(numeric)
+		return nil
+	}
+
+	var name string
+	if err := json.Unmarshal(data, &name); err != nil {
+		return fmt.Errorf("httpResponseStatus is neither a number nor a name: %w", err)
+	}
+
+	mapped, ok := httpResponseCodeNames[name]
+	if !ok {
+		return fmt.Errorf("unknown httpResponseStatus '%s'", name)
+	}
+
+	*code = mapped
+	return nil
 }
 
 func httpRedirectPSPath(site string, path string) string {
@@ -21,9 +55,9 @@ func httpRedirectPSPath(site string, path string) string {
 
 func (client Client) GetHttpRedirect(site string, path string) (*HttpRedirect, error) {
 	psPath := psQuote(httpRedirectPSPath(site, path))
-	command := fmt.Sprintf(`Get-WebConfigurationProperty -Filter "/system.webServer/httpRedirect" -PSPath %s | ConvertTo-Json -Compress`, psPath)
+	command := fmt.Sprintf(`Get-WebConfigurationProperty -Filter "/system.webServer/httpRedirect" -PSPath %s -Name "." | Select-Object -Property enabled, destination, exactDestination, childOnly, httpResponseStatus | ConvertTo-Json -Compress`, psPath)
 
-	bytes, err := client.Execute(command)
+	bytes, err := client.ExecuteQuery(command)
 	if err != nil {
 		return nil, err
 	}

@@ -18,7 +18,7 @@ type WebApplication struct {
 func (client Client) GetWebApplication(site string, name string) (*WebApplication, error) {
 	var response WebApplication
 	command := fmt.Sprintf("Get-WebApplication -Site %s -Name %s | ConvertTo-Json -Compress", psQuote(site), psQuote(name))
-	bytes, err := client.Execute(command)
+	bytes, err := client.ExecuteQuery(command)
 	if err != nil {
 		return nil, err
 	}

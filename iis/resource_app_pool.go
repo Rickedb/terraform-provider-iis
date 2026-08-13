@@ -69,6 +69,7 @@ func resourceApplicationPool() *schema.Resource {
 				Description: "Defines the process model settings for the application pool",
 				Type:        schema.TypeList,
 				Optional:    true,
+				Computed:    true,
 				MaxItems:    1,
 				Elem: &schema.Resource{
 					Schema: processModelSchema,
@@ -78,6 +79,7 @@ func resourceApplicationPool() *schema.Resource {
 				Description: "Defines the conditions under which the application pool will restart automatically",
 				Type:        schema.TypeList,
 				Optional:    true,
+				Computed:    true,
 				MaxItems:    1,
 				Elem: &schema.Resource{
 					Schema: recyclingSchema,
@@ -87,6 +89,7 @@ func resourceApplicationPool() *schema.Resource {
 				Description: "Defines the CPU limit and processor affinity settings for the application pool",
 				Type:        schema.TypeList,
 				Optional:    true,
+				Computed:    true,
 				MaxItems:    1,
 				Elem: &schema.Resource{
 					Schema: cpuSchema,
@@ -96,6 +99,7 @@ func resourceApplicationPool() *schema.Resource {
 				Description: "Defines the rapid-fail protection and orphaning behavior for the application pool",
 				Type:        schema.TypeList,
 				Optional:    true,
+				Computed:    true,
 				MaxItems:    1,
 				Elem: &schema.Resource{
 					Schema: failureSchema,
@@ -205,6 +209,7 @@ var recyclingSchema = map[string]*schema.Schema{
 		Description: "Defines the conditions under which the application pool will periodically restart",
 		Type:        schema.TypeList,
 		Optional:    true,
+		Computed:    true,
 		MaxItems:    1,
 		Elem: &schema.Resource{
 			Schema: periodicRestartSchema,
@@ -486,7 +491,7 @@ func mapToCPU(d *schema.ResourceData) agent.CPU {
 	if len(cpuList) == 0 {
 		return agent.CPU{
 			Limit:                    int64(cpuSchema[applicationPoolSchema.CPUSchema.Limit].Default.(int)),
-			Action:                   cpuSchema[applicationPoolSchema.CPUSchema.Action].Default.(string),
+			Action:                   agent.ProcessorAction(cpuSchema[applicationPoolSchema.CPUSchema.Action].Default.(string)),
 			ProcessorAffinityEnabled: cpuSchema[applicationPoolSchema.CPUSchema.ProcessorAffinityEnabled].Default.(bool),
 			ProcessorAffinityMask32:  int64(cpuSchema[applicationPoolSchema.CPUSchema.ProcessorAffinityMask32].Default.(int)),
 			ProcessorAffinityMask64:  int64(cpuSchema[applicationPoolSchema.CPUSchema.ProcessorAffinityMask64].Default.(int)),
@@ -496,7 +501,7 @@ func mapToCPU(d *schema.ResourceData) agent.CPU {
 	cpuResource := cpuList[0].(map[string]interface{})
 	return agent.CPU{
 		Limit:                    int64(cpuResource[applicationPoolSchema.CPUSchema.Limit].(int)),
-		Action:                   cpuResource[applicationPoolSchema.CPUSchema.Action].(string),
+		Action:                   agent.ProcessorAction(cpuResource[applicationPoolSchema.CPUSchema.Action].(string)),
 		ProcessorAffinityEnabled: cpuResource[applicationPoolSchema.CPUSchema.ProcessorAffinityEnabled].(bool),
 		ProcessorAffinityMask32:  int64(cpuResource[applicationPoolSchema.CPUSchema.ProcessorAffinityMask32].(int)),
 		ProcessorAffinityMask64:  int64(cpuResource[applicationPoolSchema.CPUSchema.ProcessorAffinityMask64].(int)),
@@ -589,7 +594,7 @@ func mapAppPoolToResourceData(appPool agent.ApplicationPool, d *schema.ResourceD
 
 	cpu := map[string]interface{}{
 		applicationPoolSchema.CPUSchema.Limit:                    int(appPool.CPU.Limit),
-		applicationPoolSchema.CPUSchema.Action:                   appPool.CPU.Action,
+		applicationPoolSchema.CPUSchema.Action:                   string(appPool.CPU.Action),
 		applicationPoolSchema.CPUSchema.ProcessorAffinityEnabled: appPool.CPU.ProcessorAffinityEnabled,
 		applicationPoolSchema.CPUSchema.ProcessorAffinityMask32:  int(appPool.CPU.ProcessorAffinityMask32),
 		applicationPoolSchema.CPUSchema.ProcessorAffinityMask64:  int(appPool.CPU.ProcessorAffinityMask64),

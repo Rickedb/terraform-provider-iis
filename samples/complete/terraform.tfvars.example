@@ -1,0 +1,24 @@
+# Copy to terraform.tfvars and fill in the connection details for your IIS
+# host. Anything left out falls back to the default in variables.tf.
+#
+# The three connection variables can be supplied as environment variables
+# instead (TF_VAR_iis_hostname, TF_VAR_iis_username, TF_VAR_iis_password), or
+# dropped entirely by emptying the provider block in versions.tf and exporting
+# IIS_HOSTNAME / IIS_USERNAME / IIS_PASSWORD.
+
+iis_hostname = "192.168.x.x"
+iis_username = "Administrator"
+iis_password = "your-password-here"
+
+# iis_port     = 5985
+# iis_use_tls  = false
+# iis_insecure = false
+
+# name_prefix        = "sample"
+# physical_root      = "C:\\inetpub\\wwwroot"
+# http_port          = 8090
+# legacy_http_port   = 8091
+# host_header        = "sample-portal.local"
+# legacy_host_header = "sample-legacy.local"
+# logon_domain       = "CONTOSO"
+# environment        = "staging"

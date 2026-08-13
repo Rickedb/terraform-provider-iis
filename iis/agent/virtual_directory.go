@@ -16,11 +16,41 @@ type VirtualDirectory struct {
 	ApplicationPath string
 }
 
+// applicationPathArgument renders an application path for the -Application
+// parameter of the *-WebVirtualDirectory cmdlets.
+//
+// The site root application has to be passed as an empty string, not as "/".
+// New-WebVirtualDirectory concatenates -Application and -Name to build the
+// virtual directory's path, so "/" produces a virtual directory registered at
+// "//name" instead of "/name". IIS accepts it, but no Get-WebVirtualDirectory
+// call can ever find it again by name, which turned every root virtual
+// directory into a resource that was created and then reported as missing.
+//
+// Leading and trailing slashes are stripped for child applications too:
+// "myapp" and "/myapp" are equivalent to the cmdlets, and normalizing here
+// keeps the same value usable as an IIS:\ path segment.
+func applicationPathArgument(applicationPath string) string {
+	return strings.Trim(applicationPath, "/")
+}
+
+// virtualDirectoryItemPath builds the IIS:\ provider path for a virtual
+// directory. The application path is a whole path segment, so it has to be
+// dropped for the site root rather than left empty - "IIS:\Sites\site\\name"
+// does not resolve.
+func virtualDirectoryItemPath(site string, applicationPath string, name string) string {
+	segments := []string{`IIS:\Sites`, site}
+	if applicationPath := applicationPathArgument(applicationPath); applicationPath != "" {
+		segments = append(segments, applicationPath)
+	}
+
+	return strings.Join(append(segments, name), `\`)
+}
+
 func (client Client) GetVirtualDirectory(site string, applicationPath string, name string) (*VirtualDirectory, error) {
 	var response VirtualDirectory
 	command := fmt.Sprintf("Get-WebVirtualDirectory -Site %s -Application %s -Name %s | ConvertTo-Json -Compress",
-		psQuote(site), psQuote(applicationPath), psQuote(name))
-	bytes, err := client.Execute(command)
+		psQuote(site), psQuote(applicationPathArgument(applicationPath)), psQuote(name))
+	bytes, err := client.ExecuteQuery(command)
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +78,7 @@ func (client Client) CreateVirtualDirectory(virtualDirectory VirtualDirectory) (
 		New-WebVirtualDirectory -Site %s -Application %s -Name %s -PhysicalPath $path;
 	`, psQuote(physicalPath),
 		psQuote(virtualDirectory.Site),
-		psQuote(virtualDirectory.ApplicationPath),
+		psQuote(applicationPathArgument(virtualDirectory.ApplicationPath)),
 		psQuote(virtualDirectory.Name))
 
 	_, err := client.Execute(command)
@@ -80,7 +110,14 @@ func (client Client) UpdateVirtualDirectory(virtualDirectory VirtualDirectory) e
 }
 
 func (client Client) DeleteVirtualDirectory(site string, applicationPath string, name string) error {
-	command := fmt.Sprintf("Remove-WebVirtualDirectory -Site %s -Application %s -Name %s", psQuote(site), psQuote(applicationPath), psQuote(name))
+	// Not Remove-WebVirtualDirectory: it asks for confirmation through
+	// ShouldContinue and, unlike the other Remove-Web* cmdlets, exposes no
+	// -Force to answer it (and -Confirm:$false only suppresses ShouldProcess).
+	// In the non-interactive remote shell the prompt cannot be answered at all,
+	// so the cmdlet always fails with "Read and Prompt functionality is not
+	// available". Remove-Item on the IIS:\ path deletes the same entry.
+	command := fmt.Sprintf(`Import-Module WebAdministration; Remove-Item -Path %s -Recurse -Force;`,
+		psQuote(virtualDirectoryItemPath(site, applicationPath, name)))
 	_, err := client.Execute(command)
 	if err != nil {
 		return err
@@ -101,8 +138,7 @@ func (client Client) updateVirtualDirectory(virtualDirectory VirtualDirectory) e
         }
 	`, psQuote(physicalPath)))
 
-	applicationPath := strings.Trim(virtualDirectory.ApplicationPath, "/")
-	path := psQuote(fmt.Sprintf(`IIS:\Sites\%s\%s\%s`, virtualDirectory.Site, applicationPath, virtualDirectory.Name))
+	path := psQuote(virtualDirectoryItemPath(virtualDirectory.Site, virtualDirectory.ApplicationPath, virtualDirectory.Name))
 	setProp := fmt.Sprintf(`Set-ItemProperty -Path %s`, path)
 	sb.WriteString(fmt.Sprintf(`%s -Name physicalPath -Value $path;`, setProp))
 	sb.WriteString(fmt.Sprintf(`%s -Name userName -Value %s;`, setProp, psQuote(virtualDirectory.Username)))

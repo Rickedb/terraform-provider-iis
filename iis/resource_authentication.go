@@ -12,6 +12,7 @@ import (
 
 func resourceAuthentication() *schema.Resource {
 	return &schema.Resource{
+		Description:   "Configures authentication at a path below a web site's root, such as an application or virtual directory. The site root itself is configured with the authentication block on iis_web_site rather than here.",
 		CreateContext: resourceAuthenticationCreateUpdate,
 		ReadContext:   resourceAuthenticationRead,
 		UpdateContext: resourceAuthenticationCreateUpdate,

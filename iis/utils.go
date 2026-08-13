@@ -52,7 +52,7 @@ func validateAllowedIntValues(allowedValues []int) schema.SchemaValidateDiagFunc
 			}
 		}
 
-		return diag.Errorf("%q must be one of %v, got: %q", path, allowedValues, v)
+		return diag.Errorf("%q must be one of %v, got: %d", path, allowedValues, v)
 	}
 }
 
@@ -74,4 +74,50 @@ func isValidPath(onlyBackslashOnly bool) schema.SchemaValidateDiagFunc {
 	}
 
 	return isValid(regexp.MustCompile(pattern))
+}
+
+// blockChange reports the desired blocks under the given key and whether the
+// configuration used to declare any. On create the prior value is empty, so a
+// block nobody mentions is neither written nor reset.
+func blockChange(d *schema.ResourceData, key string) (desired []interface{}, hadPrevious bool) {
+	previous, current := d.GetChange(key)
+
+	switch typed := current.(type) {
+	case *schema.Set:
+		desired = typed.List()
+	case []interface{}:
+		desired = typed
+	}
+
+	switch typed := previous.(type) {
+	case *schema.Set:
+		hadPrevious = typed.Len() > 0
+	case []interface{}:
+		hadPrevious = len(typed) > 0
+	}
+
+	return desired, hadPrevious
+}
+
+// isManaged reports whether the configuration already carries the block under
+// the given key, in which case state has to keep tracking it.
+func isManaged(d *schema.ResourceData, key string) bool {
+	switch typed := d.Get(key).(type) {
+	case *schema.Set:
+		return typed.Len() > 0
+	case []interface{}:
+		return len(typed) > 0
+	}
+	return false
+}
+
+// firstBlock unwraps a MaxItems-1 nested block, returning nil when it is absent.
+func firstBlock(value interface{}) map[string]interface{} {
+	list, ok := value.([]interface{})
+	if !ok || len(list) == 0 || list[0] == nil {
+		return nil
+	}
+
+	block, _ := list[0].(map[string]interface{})
+	return block
 }

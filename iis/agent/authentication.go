@@ -52,9 +52,9 @@ func trimSlashes(path string) string {
 func (client Client) GetAuthentication(site string, path string) (*Authentication, error) {
 	psPath := psQuote(authenticationPSPath(site, path))
 	command := fmt.Sprintf(`
-		$anonymous = Get-WebConfigurationProperty -Filter "/system.webServer/security/authentication/anonymousAuthentication" -PSPath %[1]s;
-		$windows = Get-WebConfigurationProperty -Filter "/system.webServer/security/authentication/windowsAuthentication" -PSPath %[1]s;
-		$basic = Get-WebConfigurationProperty -Filter "/system.webServer/security/authentication/basicAuthentication" -PSPath %[1]s;
+		$anonymous = Get-WebConfigurationProperty -Filter "/system.webServer/security/authentication/anonymousAuthentication" -PSPath %[1]s -Name ".";
+		$windows = Get-WebConfigurationProperty -Filter "/system.webServer/security/authentication/windowsAuthentication" -PSPath %[1]s -Name ".";
+		$basic = Get-WebConfigurationProperty -Filter "/system.webServer/security/authentication/basicAuthentication" -PSPath %[1]s -Name ".";
 		[PSCustomObject]@{
 			anonymous = [PSCustomObject]@{ enabled = $anonymous.enabled; userName = $anonymous.userName; password = $anonymous.password };
 			windows = [PSCustomObject]@{ enabled = $windows.enabled };
@@ -62,7 +62,7 @@ func (client Client) GetAuthentication(site string, path string) (*Authenticatio
 		} | ConvertTo-Json -Compress;
 	`, psPath)
 
-	bytes, err := client.Execute(command)
+	bytes, err := client.ExecuteQuery(command)
 	if err != nil {
 		return nil, err
 	}

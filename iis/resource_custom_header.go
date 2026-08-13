@@ -12,6 +12,7 @@ import (
 
 func resourceCustomHeader() *schema.Resource {
 	return &schema.Resource{
+		Description:   "Configures a custom HTTP response header at a path below a web site's root, such as an application or virtual directory. The site root itself is configured with the custom_header block on iis_web_site rather than here.",
 		CreateContext: resourceCustomHeaderCreate,
 		ReadContext:   resourceCustomHeaderRead,
 		UpdateContext: resourceCustomHeaderUpdate,

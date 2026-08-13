@@ -1,0 +1,28 @@
+{
+    // The acceptance tests in test/ are behind "//go:build e2e". Without these
+    // tags gopls greys the files out ("excluded due to build constraints") and
+    // `go test` from the Test Explorer finds no tests at all.
+    "go.buildTags": "e2e",
+    "go.testTags": "e2e",
+
+    // A single acceptance test case takes ~50s; the default is 30s.
+    "go.testTimeout": "30m",
+
+    // IIS_HOSTNAME/IIS_USERNAME/IIS_PASSWORD come from the gitignored .env.e2e,
+    // the same file scripts/run-e2e.sh sources. Keep credentials out of here.
+    "go.testEnvFile": "${workspaceFolder}/.env.e2e",
+
+    "go.testEnvVars": {
+        // terraform-plugin-sdk skips every acceptance test unless this is set.
+        "TF_ACC": "1",
+
+        // Each agent.Client.Execute opens a fresh TCP connection and NTLM
+        // handshake, and Terraform applies at parallelism 10 by default, which
+        // makes roughly 1-7% of WinRM calls fail with a spurious 401 or a
+        // connection reset. Serialising avoids it until the client reuses
+        // connections.
+        "TF_CLI_ARGS_apply": "-parallelism=1",
+        "TF_CLI_ARGS_destroy": "-parallelism=1",
+        "TF_CLI_ARGS_plan": "-parallelism=1"
+    }
+}

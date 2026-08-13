@@ -17,9 +17,9 @@ func directoryBrowsingPSPath(site string, path string) string {
 
 func (client Client) GetDirectoryBrowsing(site string, path string) (*DirectoryBrowsing, error) {
 	psPath := psQuote(directoryBrowsingPSPath(site, path))
-	command := fmt.Sprintf(`Get-WebConfigurationProperty -Filter "/system.webServer/directoryBrowse" -PSPath %s | ConvertTo-Json -Compress`, psPath)
+	command := fmt.Sprintf(`Get-WebConfigurationProperty -Filter "/system.webServer/directoryBrowse" -PSPath %s -Name "." | Select-Object -Property enabled | ConvertTo-Json -Compress`, psPath)
 
-	bytes, err := client.Execute(command)
+	bytes, err := client.ExecuteQuery(command)
 	if err != nil {
 		return nil, err
 	}

@@ -12,6 +12,7 @@ import (
 
 func resourceHttpRedirect() *schema.Resource {
 	return &schema.Resource{
+		Description:   "Configures HTTP redirection at a path below a web site's root, such as an application or virtual directory. The site root itself is configured with the http_redirect block on iis_web_site rather than here.",
 		CreateContext: resourceHttpRedirectCreateUpdate,
 		ReadContext:   resourceHttpRedirectRead,
 		UpdateContext: resourceHttpRedirectCreateUpdate,
@@ -170,7 +171,7 @@ func mapHttpRedirectToResourceData(httpRedirect agent.HttpRedirect, d *schema.Re
 	if err = d.Set(httpRedirectSchema.ChildOnly, httpRedirect.ChildOnly); err != nil {
 		return err
 	}
-	err = d.Set(httpRedirectSchema.HttpResponseCode, httpRedirect.HttpResponseCode)
+	err = d.Set(httpRedirectSchema.HttpResponseCode, int(httpRedirect.HttpResponseCode))
 	return err
 }
 
@@ -182,6 +183,6 @@ func mapToHttpRedirect(d *schema.ResourceData) agent.HttpRedirect {
 		Destination:      d.Get(httpRedirectSchema.Destination).(string),
 		ExactDestination: d.Get(httpRedirectSchema.ExactDestination).(bool),
 		ChildOnly:        d.Get(httpRedirectSchema.ChildOnly).(bool),
-		HttpResponseCode: d.Get(httpRedirectSchema.HttpResponseCode).(int),
+		HttpResponseCode: agent.HttpResponseCode(d.Get(httpRedirectSchema.HttpResponseCode).(int)),
 	}
 }

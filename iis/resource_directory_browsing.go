@@ -12,6 +12,7 @@ import (
 
 func resourceDirectoryBrowsing() *schema.Resource {
 	return &schema.Resource{
+		Description:   "Configures directory browsing at a path below a web site's root, such as an application or virtual directory. The site root itself is configured with the directory_browsing block on iis_web_site rather than here.",
 		CreateContext: resourceDirectoryBrowsingCreateUpdate,
 		ReadContext:   resourceDirectoryBrowsingRead,
 		UpdateContext: resourceDirectoryBrowsingCreateUpdate,
