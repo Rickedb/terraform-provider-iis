@@ -10,11 +10,13 @@ import (
 
 func dataSourceApplicationPool() *schema.Resource {
 	return &schema.Resource{
+		Description: "Reads an application pool that already exists on the host",
 		ReadContext: dataSourceApplicationPoolRead,
 		Schema: map[string]*schema.Schema{
 			applicationPoolSchema.Name: {
-				Type:     schema.TypeString,
-				Required: true,
+				Description: "The application pool name is the unique identifier for the application pool",
+				Type:        schema.TypeString,
+				Required:    true,
 			},
 			applicationPoolSchema.State: {
 				Description: "The current state of the application pool",

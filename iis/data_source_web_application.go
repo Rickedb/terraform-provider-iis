@@ -10,6 +10,7 @@ import (
 
 func dataSourceWebApplication() *schema.Resource {
 	return &schema.Resource{
+		Description: "Reads a web application that already exists under a site on the host",
 		ReadContext: dataSourceWebApplicationRead,
 		Schema: map[string]*schema.Schema{
 			webAppSchema.Id: {

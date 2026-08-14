@@ -129,7 +129,7 @@ func (client Client) CreateWebSite(webSite WebSite) (*WebSite, error) {
 
 	err = client.updateWebSite(webSite)
 	if err != nil {
-		if deleteErr := client.removeWebSite(webSite.Name); deleteErr != nil {
+		if deleteErr := client.DeleteWebSite(webSite.Name); deleteErr != nil {
 			return nil, fmt.Errorf("%w (rolling back web site '%s' also failed: %v)", err, webSite.Name, deleteErr)
 		}
 		return nil, err
@@ -207,34 +207,13 @@ func (client Client) updateWebSite(webSite WebSite) error {
 	return nil
 }
 
-// DeleteWebSite removes the site and the content directory it points at.
-//
-// The directory is read from IIS before the site goes, rather than taken from
-// the caller, so that what is deleted is what the site actually pointed at -
-// including when it was moved outside Terraform. removePhysicalPathScript
-// decides what is safe to remove.
 func (client Client) DeleteWebSite(webSiteName string) error {
-	command := fmt.Sprintf(`Import-Module WebAdministration;
-		%s
-		Remove-Website -Name %s;
-		%s
-	`, sitePhysicalPathScript(webSitePSPath(webSiteName)), psQuote(webSiteName), removePhysicalPathScript())
-
-	_, err := client.Execute(command)
-	return err
-}
-
-// removeWebSite removes the site alone, leaving its content directory where it
-// is. This is what rolling back a half-created site needs: the directory may
-// have been there, with content in it, long before the site was declared, and
-// a create that failed is no reason to take it away.
-func (client Client) removeWebSite(webSiteName string) error {
 	_, err := client.Execute(fmt.Sprintf("Remove-Website -Name %s", psQuote(webSiteName)))
-	return err
-}
+	if err != nil {
+		return err
+	}
 
-func webSitePSPath(name string) string {
-	return fmt.Sprintf(`IIS:\Sites\%s`, name)
+	return nil
 }
 
 // newWebSiteBindingArgs renders the New-Website arguments describing the

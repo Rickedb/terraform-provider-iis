@@ -13,7 +13,7 @@ import (
 
 func resourceWebApplication() *schema.Resource {
 	return &schema.Resource{
-
+		Description:   "An application under a web site, served from its own physical path and, optionally, its own application pool",
 		CreateContext: resourceWebApplicationCreate,
 		ReadContext:   resourceWebApplicationRead,
 		UpdateContext: resourceWebApplicationUpdate,
