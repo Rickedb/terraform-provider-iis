@@ -11,6 +11,12 @@
 # Test binary, built with `go test -c`
 *.test
 
+# Provider binary built by `make build`
+terraform-provider-iis
+
+# Release artifacts built by GoReleaser
+dist/
+
 # Output of the go coverage tool, specifically when used with LiteIDE
 *.out
 

@@ -1,6 +1,6 @@
 # IIS provider
 
-> **Unofficial provider.** This is not published on the Terraform/OpenTF registry and isn't affiliated with or endorsed by HashiCorp, Microsoft, or OpenTF. See [Installing](#installing) for how to build and use it.
+> **Unofficial provider.** Not affiliated with or endorsed by HashiCorp, Microsoft, or OpenTF. It is published to an [HCP Terraform](https://app.terraform.io) private registry rather than to the public one — see [Installing](#installing).
 
 The IIS provider enables [Terraform](https://terraform.io/)/[OpenTF](https://opentofu.org/) to manage IIS resources.
 
@@ -19,7 +19,34 @@ However, I didn't want to install it on every server of the company and some CI/
 
 ## Installing
 
-This provider is **not published** on the Terraform/OpenTF registry, so it can't be installed with a plain `required_providers` block pointing at a registry hostname. Instead, you build the binary yourself and install it as a local filesystem mirror, which is the layout Terraform CLI checks automatically before ever reaching out to a registry.
+### From the HCP Terraform private registry
+
+Releases are published to an [HCP Terraform](https://app.terraform.io) private registry. Authenticate the CLI once per machine:
+
+```sh
+terraform login app.terraform.io
+```
+
+Then reference the provider by its private registry address, replacing `your-org` with the organization it was published to:
+
+```hcl
+terraform {
+  required_providers {
+    iis = {
+      source  = "app.terraform.io/your-org/iis"
+      version = "~> 0.1"
+    }
+  }
+}
+```
+
+Runs executed inside HCP Terraform workspaces in that same organization resolve it without the login step.
+
+[RELEASING.md](RELEASING.md) covers the other side of this: setting up the organization, the signing key, and cutting a release.
+
+### Building from source
+
+Without access to that registry — or while working on the provider itself — build the binary and install it as a local filesystem mirror, which is the layout Terraform CLI checks before ever reaching out to a registry. `make install` does all of this in one step; the long form is:
 
 1. **Build the binary** (from the repo root):
 
@@ -111,7 +138,9 @@ Since the provider connects to IIS over WinRM (not local execution), the contain
 
 ## How to use
 
-> TBD
+Reference documentation for every resource and data source lives in [`docs/`](docs/) — this is the registry documentation, generated from the schema by [tfplugindocs](https://github.com/hashicorp/terraform-plugin-docs), so it never drifts from the code. Regenerate it with `make docs` after changing a schema; CI fails when it is stale.
+
+[`samples/`](samples/) holds runnable root modules for each resource with every attribute spelled out, and [`examples/`](examples/) holds the shorter snippets embedded into the docs.
 
 ## Testing
 

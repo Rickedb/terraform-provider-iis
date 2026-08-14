@@ -1,0 +1,81 @@
+# Build configuration for a Terraform provider release.
+#
+# The layout below is what both the public Terraform Registry and the HCP
+# Terraform (app.terraform.io) private registry expect from a release:
+#
+#   terraform-provider-iis_<version>_<os>_<arch>.zip   one per platform
+#   terraform-provider-iis_<version>_SHA256SUMS        checksums of all of them
+#   terraform-provider-iis_<version>_SHA256SUMS.sig    detached GPG signature
+#   terraform-provider-iis_<version>_manifest.json     protocol versions
+#
+# Run it locally with `make release-snapshot` (unsigned) or, for a real
+# release, let .github/workflows/release.yml drive it from a tag.
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - env:
+      # Provider binaries must be statically linked so they run on any host.
+      - CGO_ENABLED=0
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    flags:
+      - -trimpath
+    ldflags:
+      - '-s -w -X main.version={{ .Version }}'
+    goos:
+      - linux
+      - darwin
+      - windows
+      - freebsd
+    goarch:
+      - amd64
+      - '386'
+      - arm
+      - arm64
+    ignore:
+      - goos: darwin
+        goarch: '386'
+      - goos: darwin
+        goarch: arm
+    # The registry requires the binary inside the zip to be named
+    # terraform-provider-<name>_v<version>.
+    binary: '{{ .ProjectName }}_v{{ .Version }}'
+
+archives:
+  - formats: ['zip']
+    name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+
+checksum:
+  extra_files:
+    - glob: 'terraform-registry-manifest.json'
+      name_template: '{{ .ProjectName }}_{{ .Version }}_manifest.json'
+  name_template: '{{ .ProjectName }}_{{ .Version }}_SHA256SUMS'
+  algorithm: sha256
+
+signs:
+  - artifacts: checksum
+    args:
+      # GPG_FINGERPRINT selects the signing key; the workflow imports it from
+      # the GPG_PRIVATE_KEY secret before running GoReleaser.
+      - '--batch'
+      - '--local-user'
+      - '{{ .Env.GPG_FINGERPRINT }}'
+      - '--output'
+      - '${signature}'
+      - '--detach-sign'
+      - '${artifact}'
+
+release:
+  extra_files:
+    - glob: 'terraform-registry-manifest.json'
+      name_template: '{{ .ProjectName }}_{{ .Version }}_manifest.json'
+  # Publishing to a private registry does not need a GitHub release, but one is
+  # cheap and is what the public Terraform Registry would ingest. Set
+  # `disable: true` here to stop creating it.
+  draft: false
+
+changelog:
+  disable: true

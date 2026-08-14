@@ -17,9 +17,11 @@ included, so the files double as a reference.
 
 ## Running a sample
 
-The provider is not on any registry, so build it and install it as a local
-filesystem mirror first — see [Installing](../README.md#installing) in the root
-README. Every sample refers to it as `local/rickedb/iis` version `0.1.0`.
+Every sample refers to the provider as `local/rickedb/iis` version `0.1.0`, so
+build it and install it as a local filesystem mirror first — `make install`
+from the repo root, or see [Installing](../README.md#installing). To run them
+against the published provider instead, swap the `source` in each
+`required_providers` block for `app.terraform.io/<your-org>/iis`.
 
 Connection settings come from the environment, so nothing has to be edited to
 point a sample at a host:

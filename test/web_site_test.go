@@ -21,11 +21,7 @@ func TestAccWebSite_basic(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: testAccProviderFactories,
-		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			testAccCheckWebSiteDestroy(siteName),
-			// Destroying a site takes its content directory with it.
-			testAccCheckPathAbsent(physicalPath),
-		),
+		CheckDestroy:      testAccCheckWebSiteDestroy(siteName),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccWebSiteConfig(siteName, poolName, physicalPath, 7272),

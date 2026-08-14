@@ -1,0 +1,85 @@
+# Builds, signs and publishes a provider release.
+#
+# Push a semver tag to trigger it:
+#
+#   git tag v0.1.0 && git push origin v0.1.0
+#
+# The build job produces the GPG-signed artifacts both registries expect and
+# attaches them to a GitHub release; the publish job then pushes the same
+# artifacts into the HCP Terraform (app.terraform.io) private registry, which
+# has no ingestion of its own.
+#
+# Required secrets:      GPG_PRIVATE_KEY, PASSPHRASE, TFE_TOKEN
+# Required variables:    TFC_ORGANIZATION, TFC_GPG_KEY_ID
+#
+# See RELEASING.md for how to produce each of those.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build and sign
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Import the signing key
+        uses: crazy-max/ghaction-import-gpg@v6
+        id: import_gpg
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.PASSPHRASE }}
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          version: '~> v2'
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
+
+      # The publish job needs the same signed artifacts, and re-running
+      # GoReleaser would produce a different set.
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: |
+            dist/*.zip
+            dist/*_SHA256SUMS
+            dist/*_SHA256SUMS.sig
+          retention-days: 7
+
+  publish:
+    name: Publish to HCP Terraform
+    needs: build
+    runs-on: ubuntu-latest
+    # Only runs once the organization has been set up; see RELEASING.md.
+    if: vars.TFC_ORGANIZATION != ''
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Publish
+        run: ./scripts/publish-hcp.sh --dist dist
+        env:
+          TFE_TOKEN: ${{ secrets.TFE_TOKEN }}
+          TFC_ORGANIZATION: ${{ vars.TFC_ORGANIZATION }}
+          GPG_KEY_ID: ${{ vars.TFC_GPG_KEY_ID }}
